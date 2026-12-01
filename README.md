@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.10.0** adds options for POTUS Kombat, all off unless a game uses them: arena music (`tune`) and matchup-only arenas (`pairs`) on arenas; single-match-only opponents (`extras`); a boss who dies differently against one rival (`deathBy`); a projectile called down by pointing (`point`), explosions (`boom`), beams that hold (`linger`); a fatality's own banner wording (`s.call`); a torn-off arm (`ro.noArmF`); ending music (`GAME.endingTune`); and two sounds, `boom` and `pew`.
+
 **1.9.5** centres the ABOUT page's block of text on the page.
 
 **1.9.4** lets the ABOUT page indent a bullet under another: start the line with two spaces, `  • `.
@@ -27,7 +29,7 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | Game | Repo | Engine version |
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.9.5 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.9.2 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.10.0 |
 
 ## Controls
 
@@ -141,6 +143,9 @@ Optional fields the engine reads from a fighter:
 | `portrait: [x, y, scale]` | Head placement in select-screen portraits |
 | `stats: { speed, power, weight, armor, frail }` | Walk and jump speed, damage dealt, how far hits knock them, and damage taken (`armor` and `frail` multiply it). Any `armor` value also lets them shrug off stun hits without flinching |
 | `tune: n` | With `GAME.tunes`, which tune plays when this fighter is the opponent (by index) |
+| `deathBy: { id: 'script' }` | When the fighter with that id wins, this script plays instead of FINISH HIM (Lee surrendering to Grant) |
+
+Opponents for single match only (a practice dummy) go in `KIT.roster(FIGHTERS, BOSSES, { extras: [...] })`; they are never playable or on the ladder.
 
 Specials and fatalities:
 
@@ -170,7 +175,7 @@ projectiles: {
 }
 ```
 
-Fields: `speed`, `vy`, `grav`, `bounce`, `dmg`, `w`, `h`, `y` (launch height), `low`, `trip`, `blind`, `slow`, `slowT`, `push`, `launch: [vx, vy]`, `fx`, `life`, `spread: [vy, ...]`, `burst: { n, gap, jitter }`, `sky: { count, spread, delay, gap, speed }`, `boomerang`, `turn`, `fire`, `ghost` (true or a color: a running double of the thrower), `cool`, `sfx`, `hitSfx`, `word`, `burstGibs`, `draw`.
+Fields (1.10 adds `point`: thrown by pointing at the sky; `boom: n`: an explosion of size n where it lands or hits, with `boomSfx`; `linger: sec`: stays on screen that long after it hits or lands): `speed`, `vy`, `grav`, `bounce`, `dmg`, `w`, `h`, `y` (launch height), `low`, `trip`, `blind`, `slow`, `slowT`, `push`, `launch: [vx, vy]`, `fx`, `life`, `spread: [vy, ...]`, `burst: { n, gap, jitter }`, `sky: { count, spread, delay, gap, speed }`, `boomerang`, `turn`, `fire`, `ghost` (true or a color: a running double of the thrower), `cool`, `sfx`, `hitSfx`, `word`, `burstGibs`, `draw`.
 
 ### Arenas: `js/stages.js`
 
@@ -181,6 +186,7 @@ Fields: `speed`, `vy`, `grav`, `bounce`, `dmg`, `w`, `h`, `y` (launch height), `
   STAGES.define({
     defs: { oval: { name: 'THE OVAL OFFICE', draw: oval }, /* pit: 'id' enables a stage fatality */ },
     fallback: 'oval',
+    // an arena can have tune: n (its fight music) and pairs: [['a', 'b'], ...] (only for those matchups)
     rotation: ['oval'],          // arenas dealt to regular ladder opponents
     single: ['oval'],            // arenas offered in single match
     live(g, id, t, info) { },    // animated bits drawn every frame; info.hype is 0 to 1 (crowds)
@@ -196,6 +202,7 @@ FATAL.add(K => {
   const { R, P, PI, rnd, lerp, pick, ease, walkTo, J, prop, center, headGib, skullGib } = K;
   const S = {};
   S.lincoln = (s, A, V, api) => { s.at(1.0, () => { /* ... */ }); s.at(3.5, () => { s.done = true; }); };
+  // 1.10: s.call = '"FATALITY"' changes the banner after this script; V.ro.noArmF = true draws the loser with the near arm torn off
   return S;
 }, { noCenter: [/* scripts that should not recenter the fighters, like boss deaths and stage fatalities */] });
 ```
@@ -236,6 +243,7 @@ window.GAME = {
   muteKey: 'mk_muted',                     // where the mute setting is saved
   tunes: [{ name, bpm: 132, notes: 'C5/2 C5/2 D5/2 E5/2 ...', chords: 'C G C F', chordSteps: 16 }],  // fight music; an opponent's tune: n picks one, otherwise it rotates
   menuTune: { name, bpm: 92, notes, chords },
+  endingTune: { name, bpm: 132, notes, chords },   // 1.10: played on the ending screen
 };
 ```
 

@@ -49,6 +49,7 @@
     muteKey: null,            // where this game saves its mute setting
     tunes: null,              // fight music: [{ name, bpm, notes, chords, chordSteps }]
     menuTune: null,           // menu music in the same form
+    endingTune: null,         // 1.10: music for the ending screen after the last boss, in the same form (menu music if left out)
   }, window.GAME || {});
   // announcer calls: any of these can be replaced by the game
   const CALL = Object.assign({ fight: 'FIGHT!', round: 'ROUND', finish: null, fatality: 'FATALITY', flawless: 'FLAWLESS VICTORY', wins: 'WINS', next: 'NEXT FIGHTER', mirror: 'MIRROR MATCH', endurance: 'ENDURANCE' }, G.calls || {});
@@ -56,7 +57,7 @@
   if (G.voice) SFX.voice(G.voice);
   if (G.voiceClips) SFX.setClips(G.voiceClips);
   if (G.muteKey) SFX.setKey(G.muteKey);
-  if (G.tunes || G.menuTune) SFX.setTunes(G.tunes, G.menuTune);
+  if (G.tunes || G.menuTune || G.endingTune) SFX.setTunes(G.tunes, G.menuTune, G.endingTune);
   const mascotDef = () => G.mascot && ROSTER.ALL[G.mascot];
 
   // ---------- poses ----------
@@ -123,6 +124,7 @@
     parry: P({ hy: 6, lean: 0.25, head: 0.0, aF: [1.6, 0.35], aB: [1.4, 0.6], fF: [16, 0], fB: [-15, 0] }),
     loom: P({ hy: 2, lean: 0.95, head: 0.5, aF: [1.45, 0.6], aB: [1.35, 0.7], fF: [20, 0], fB: [-16, 0] }),
     liftUp: P({ hy: 4, lean: -0.15, head: -0.25, aF: [2.6, 0.6], aB: [2.5, 0.7], fF: [13, 0], fB: [-13, 0] }),
+    pointUp: P({ hy: 4, lean: -0.15, head: -0.45, aF: [2.75, 0.08], aB: [0.35, 0.4], fF: [14, 0], fB: [-14, 0] }),
     heldUp: t => P({ hy: 2, lean: -0.2 + Math.sin(t * 30) * 0.12, head: -0.5 + Math.sin(t * 34) * 0.3, aF: [0.5, 0.6], aB: [0.3, 0.7], fF: [6, -6], fB: [-6, -8] }),
   });
   PS.down = f => { const L = f.d.thigh + f.d.shin; return P({ rot: -PI / 2, hyA: L * 0.96 - f.d.back * 0.75, aF: [0.9, 0.4], aB: [0.6, 0.3], lF: [0.15, 0.1], lB: [-0.05, 0.15], head: 0.2 }); };
@@ -153,6 +155,8 @@
     hammer: { air: 1, t: [0.02, 0.35, 0], dmg: 9, limb: 'handFx', rad: 9, fx: 'knock', vy: -260, vx: 240, spin: 0, snd: 'big', nocap: 1, pose: PS.hammer },
     mkick: { air: 1, t: [0.0, 0.9, 0], dmg: 13, limb: 'toeF', rad: 9, fx: 'launch', vy: -620, vx: 230, spin: 1, snd: 'big', pose: PS.flykick },
     proj: { t: [0.2, 0.02, 0.24], spawn: 1, keys: K([0, STANCE], [0.13, PS.proj0], [0.2, PS.proj1], [0.36, PS.proj1], [0.46, STANCE]) },
+    // 1.10: a projectile with point: true is called down by pointing at the sky instead of thrown
+    point: { t: [0.24, 0.02, 0.5], spawn: 1, keys: K([0, STANCE], [0.16, PS.pointUp], [0.7, PS.pointUp], [0.78, STANCE]) },
   };
   const SP2 = {
     rush: { t: [0.1, 0.43, 0.2], dmg: 12, box: [0, 38, 20, 96], fx: 'knock', vy: -460, vx: 320, spin: 0, speed: 330, snd: 'big' },
@@ -264,7 +268,7 @@
   // any special slot: 'proj' throws the slot's projectile, every other kind is a move from SP2
   function startSpecial(f, sp) {
     f.curSp = sp;
-    if (sp.kind === 'proj') { startMove(f, MV.proj); return; }
+    if (sp.kind === 'proj') { const C = sp.proj && G.projectiles[sp.proj.kind]; startMove(f, C && C.point ? MV.point : MV.proj); return; }
     const kind = sp.kind, mv = Object.assign({ kind, name: sp.name }, SP2[kind] || SP2.rush, sp.mod || {});
     startMove(f, mv);
     if (kind === 'cloud') SFX.splat();
@@ -357,6 +361,9 @@
     a.wins++;
     game.loser = v; game.winner = a;
     const decided = a.wins >= 2;
+    // 1.10: deathBy: { winnerId: 'script' } plays that script when that fighter wins (a boss who surrenders to one rival)
+    const by = v.def.deathBy && v.def.deathBy[a.def.id];
+    if (decided && by) { game.phase = 'finishwait'; game.pt = 0; v.finishing = true; v.bossDie = true; v.deathId = by; return; }
     if (decided && (!v.def.boss || v.def.plainFinish)) { game.phase = 'finishwait'; game.pt = 0; v.finishing = true; return; }
     if (decided && v.def.boss && !v.def.plainFinish) { game.phase = 'finishwait'; game.pt = 0; v.finishing = true; v.bossDie = true; return; }
     v.dead = true;
@@ -399,7 +406,7 @@
   function bossDeath(v) {
     game.phase = 'fatality'; game.pt = 0;
     v.state = 'script'; setWin(game.winner);
-    game.script = FATAL.start(v.def.death || 'generic', game.winner, v, fatalAPI);
+    game.script = FATAL.start(v.deathId || v.def.death || 'generic', game.winner, v, fatalAPI);
   }
   function startRound() {
     if (game.pairDef) { if (p2.def !== game.firstDef) { const nf = newFighter(game.firstDef, 1); nf.wins = p2.wins; nf.cpu.lvl = p2.cpu.lvl; p2 = nf; } game.tagNext = game.pairDef; } else game.tagNext = null;
@@ -434,7 +441,9 @@
     stage = STAGES.get(ladder.stages[ladder.rung]);
     game.round = 1;
     screen = 'play'; paused = false;
-    SFX.music('fight', G.tunes ? 0 : [0, 2, 3, -2, 5, -4, 1, -3, 0][ladder.rung % 9], G.tunes ? (oppDef.tune != null ? oppDef.tune : ladder.rung + (mode === 'single' ? sel.o : 0)) : null);
+    // the tune: the opponent's own (bosses), else the arena's (1.10), else the next in the rotation
+    const stTune = STAGES.tune ? STAGES.tune(stage.id) : null;
+    SFX.music('fight', G.tunes ? 0 : [0, 2, 3, -2, 5, -4, 1, -3, 0][ladder.rung % 9], G.tunes ? (oppDef.tune != null ? oppDef.tune : stTune != null ? stTune : ladder.rung + (mode === 'single' ? sel.o : 0)) : null);
     startRound();
     if (meta.mirror || meta.pair) { const w = meta.mirror ? CALL.mirror : CALL.endurance; banner(w, { size: 16, fill: 'blood', life: 1.3, y: 112 }); }
   }
@@ -451,7 +460,9 @@
     const rot = STAGES.ROTATION.slice();
     for (let i = rot.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [rot[i], rot[j]] = [rot[j], rot[i]]; }
     const reg = others.concat(mid);
-    ladder.stages = reg.map((f, i) => rot[i % rot.length]).concat(ROSTER.BOSSES.map((b, i) => b.arena || rot[(reg.length + i) % rot.length]));
+    // 1.10: an arena made for this matchup (pairs) takes the place of the dealt one
+    const me = ROSTER.FIGHTERS[ladder.pick].id, paired = f => STAGES.pairArenas ? STAGES.pairArenas(me, f.id) : [];
+    ladder.stages = reg.map((f, i) => { const pa = paired(f); return pa.length ? pick(pa) : rot[i % rot.length]; }).concat(ROSTER.BOSSES.map((b, i) => b.arena || rot[(reg.length + i) % rot.length]));
     ladder.rung = 0; ladder.scanned = false;
   }
 
@@ -1132,14 +1143,25 @@
     if (C.sfx && SFX[C.sfx]) SFX[C.sfx](); else SFX.proj();
     f.projOut = C.cool || 1.4;
   }
+  // 1.10: boom: n on a projectile is an explosion of that size where it lands or hits (fireball, smoke, dirt, a deep blast)
+  function boom(x, y, C) {
+    const n = C.boom;
+    FX.fire(x, y, Math.round(10 * n), 1.6 * n); FX.puff(x, y - 6 * n, 'rgba(60,54,50,0.8)', Math.round(14 * n), 6 * n); FX.puff(x, y, 'rgba(255,180,80,0.7)', Math.round(6 * n), 4 * n);
+    FX.spark(x, y - 4, '#fff0a0', Math.round(16 * n)); FX.dust(x, FLOOR, Math.round(22 * n)); FX.burst(x, FLOOR - 2, Math.round(2 * n), ['chunk'], 0.8 * n);
+    game.shake = Math.max(game.shake, 6 + 4 * n); game.flash = Math.max(game.flash || 0, 0.05 * n);
+    const snd = C.boomSfx || 'boom'; if (SFX[snd]) SFX[snd]();
+  }
   function updateProjs(dt) {
     for (const p of projs) {
       if (p.delay > 0) { p.delay -= dt; if (!p.sky) { p.x = p.o.x + p.o.face * 32 * p.o.d.k; p.vx = Math.abs(p.vx) * p.o.face; } if (p.delay > 0) continue; if (p.sky && p.C.sfx2 && SFX[p.C.sfx2]) SFX[p.C.sfx2](); }
-      p.t += dt; p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      p.t += dt;
+      // 1.10: linger: n keeps a projectile on screen n seconds after it hits or lands (a beam that holds on its target)
+      if (p.dieAt != null) { if (p.t >= p.dieAt) p.dead = true; continue; }
+      p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.y > FLOOR - 4 && p.grav) { p.y = FLOOR - 4; p.vy = -Math.abs(p.vy) * (p.C && p.C.bounce != null ? p.C.bounce : 0.4); }
       if (p.C) {
         if (p.C.fire && Math.random() < 0.8) FX.fire(p.x - Math.sign(p.vx || 1) * 4, p.y, 1, 0.6);
-        if (p.sky && p.y >= FLOOR - 4) { p.dead = true; SFX.thud(); FX.dust(p.x, FLOOR, 14); if (p.C.fire) FX.fire(p.x, FLOOR - 4, 6, 1); game.shake = Math.max(game.shake, 4); }
+        if (p.sky && p.y >= FLOOR - 4) { p.dead = true; if (p.C.linger) { p.dead = false; p.y = FLOOR - 4; p.dieAt = p.t + p.C.linger; } if (p.C.boom) boom(p.x, FLOOR - 4, p.C); else { SFX.thud(); FX.dust(p.x, FLOOR, 14); if (p.C.fire) FX.fire(p.x, FLOOR - 4, 6, 1); game.shake = Math.max(game.shake, 4); } }
         if (p.C.boomerang && !p.back && p.t > (p.C.turn || 0.5)) { p.back = true; p.vx = -p.vx; }
         if (p.back && Math.abs(p.x - p.o.x) < 18) { p.dead = true; continue; }
       }
@@ -1154,7 +1176,7 @@
         v.parried = true; SFX.clang(); FX.spark(p.x, p.y, '#ffe8a0', 12); continue;
       }
       if (!invuln(v) && !juggled(v) && v.state !== 'script' && !p.hitV && overlap(box, hurtbox(v))) {
-        if (p.C && p.C.boomerang && !p.back) { p.back = true; p.vx = -p.vx; p.hitV = true; } else p.dead = true;
+        if (p.C && p.C.boomerang && !p.back) { p.back = true; p.vx = -p.vx; p.hitV = true; } else if (p.C && p.C.linger) { p.hitV = true; p.dieAt = p.t + p.C.linger; } else p.dead = true;
         const blocked = (v.state === 'block' || v.state === 'cblock') && Math.sign(p.x - v.x) === v.face;
         const mv = { dmg: p.dmg, fx: p.push ? 'knock' : 'stun', vx: p.push || 0, vy: -200, stun: 0.42, push: 110, snd: 'big', chip: 1 };
         if (p.kind === 'gust' || p.kind === 'howl') { mv.fx = 'stun'; mv.push = p.push; mv.stun = 0.3; }
@@ -1169,6 +1191,7 @@
         if (p.kind === 'book') { SFX.thud(); FX.burst(p.x, p.y, 2, ['tooth']); }
         if (p.kind === 'notice') banner('EVICTED', { size: 16, fill: 'blood', life: 1.1, y: 96, x: v === p1 ? W * 0.27 : W * 0.73 });
         applyHit(p.o, v, mv, blocked, p.x, p.y, p);
+        if (p.C && p.C.boom && !p.boomed) { p.boomed = true; boom(p.x, Math.min(p.y, FLOOR - 4), p.C); }
         if (p.kind === 'can') { FX.burst(p.x, p.y, 4, ['chunk', 'bone', 'poop']); SFX.clang(); }
         if (p.kind === 'drumstick') FX.burst(p.x, p.y, 3, ['chunk', 'bone']);
         if (p.kind === 'poop') FX.puff(p.x, p.y, 'rgba(90,60,26,0.9)', 10, 3);
@@ -1395,7 +1418,7 @@
       const v = game.loser; v.finishing = false; v.dead = true; launch(v, -v.face * 60, -120); game.phase = 'matchend'; game.pt = 0; winText(game.winner);
     }
     if (ph === 'fatality') {
-      if (game.script) { game.script.update(dt); if (game.script.done) { game.script = null; afterFatality(); } }
+      if (game.script) { game.script.update(dt); if (game.script.done) { const sc = game.script; game.script = null; afterFatality(sc.call); } }
     }
     if (ph === 'tag' && game.pt > 1.5) tagIn();
     if (ph === 'roundend' && game.pt > 3.6) { game.round++; startRound(); return; }
@@ -1432,7 +1455,8 @@
     v.hp = 0; ko(v, a);
     if (v.finishing) { v.state = 'idle'; }
   }
-  function afterFatality() {
+  // 1.10: a script can set s.call to show its own wording in place of FATALITY (the announcer still says FATALITY)
+  function afterFatality(call) {
     const w = game.winner;
     game.phase = 'fatalend'; game.pt = 0;
     if (game.loser.bossDie) { winText(w); setWin(w); return; }
@@ -1440,7 +1464,7 @@
     // the announcer calls the winner, then FATALITY, then FLAWLESS VICTORY if the winner took no damage
     const flawless = w.dmgTaken <= 0;
     banner(w.def.name + ' ' + CALL.wins, { size: 24, fill: 'gold', life: 4.8, y: 40, hold: 0.8, dock: { y: 30, size: 15 } });
-    after(1.3, () => banner(CALL.fatality, { size: 32, fill: 'blood', life: 3.6, y: 56, drip: 1, blood: 1, hold: 1.1, dock: { y: 50, size: 19 } }));
+    after(1.3, () => banner(call || CALL.fatality, { size: 32, fill: 'blood', life: 3.6, y: 56, drip: 1, blood: 1, hold: 1.1, dock: { y: 50, size: 19 } }));
     if (flawless) after(2.7, () => banner(CALL.flawless, { size: 12, fill: 'fire', y: 74, life: 2.4 }));
     const lines = [spokenName(w.def) + ' ' + spoken(CALL.wins), spoken(CALL.fatality)];
     if (flawless) lines.push(spoken(CALL.flawless));
@@ -1451,7 +1475,7 @@
     if (mode === 'single') { screen = 'result'; game.pt = 0; SFX.music('menu'); return; }
     if (won) {
       ladder.rung++;
-      if (ladder.rung >= ladder.opps.length) { screen = 'ending'; game.pt = 0; SFX.music('menu'); return; }
+      if (ladder.rung >= ladder.opps.length) { screen = 'ending'; game.pt = 0; SFX.music(G.endingTune ? 'ending' : 'menu'); return; }
       screen = 'ladder'; game.pt = 0; ladder.t0 = null; SFX.music('menu');
     } else { screen = 'continue'; game.pt = 0; SFX.music('menu'); }
   }
@@ -1831,8 +1855,10 @@
     newLadder(); screen = 'ladder'; game.pt = 0; ladder.t0 = null;
   }
   // ---------- single match: pick the opponent, then the arena ----------
-  const OPPS = () => ROSTER.FIGHTERS.concat(ROSTER.BOSSES.filter(b => !b.ladderOnly));
-  const ARENAS = () => STAGES.SINGLE;
+  // 1.10: ROSTER.EXTRAS are opponents for single match only (a practice dummy), never playable or on the ladder
+  const OPPS = () => ROSTER.FIGHTERS.concat(ROSTER.EXTRAS || [], ROSTER.BOSSES.filter(b => !b.ladderOnly));
+  // 1.10: arenas with pairs are only offered for their matchups
+  const ARENAS = () => { const me = ROSTER.FIGHTERS[sel.i], op = OPPS()[sel.o]; return STAGES.SINGLE.filter(id => !STAGES.forPair || !me || !op || STAGES.forPair(id, me.id, op.id)); };
   function renderOpp() {
     elControls.classList.remove('on'); elPause.classList.remove('on');
     bgDark(); ui = [];
@@ -1844,7 +1870,7 @@
   function renderArena() {
     elControls.classList.remove('on'); elPause.classList.remove('on');
     bgDark(); ui = [];
-    const g = ctx, list = ARENAS(), id = list[sel.s], st = STAGES.get(id);
+    const g = ctx, list = ARENAS(); if (sel.s >= list.length) sel.s = 0; const id = list[sel.s], st = STAGES.get(id);
     TXT.draw(g, 'CHOOSE THE ARENA', W / 2, 6, { size: 20, align: 'center', fill: 'gold' });
     const bh = 136, bw = Math.min(W - 120, bh / 0.42), bx = (W - bw) / 2, by = 34;
     g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip();

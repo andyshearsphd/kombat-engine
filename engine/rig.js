@@ -386,8 +386,9 @@ const RIG = (() => {
     if (!o.noHead && !o.noHeadDraw) drawHeadAt(g, f, J.nk[0], J.nk[1], J.p.lean + J.p.head * 0.5, o.headScale || 1, Object.assign({}, st, { jaw: J.p.jaw }));
     if (o.noHead) { ball(g, J.nk[0], J.nk[1], d.shW * 0.42, '#7a0010'); ball(g, J.nk[0] + 1, J.nk[1] - 1, d.shW * 0.18, '#e8e0d0'); }
     if (st.wounds && st.wounds.length && !o.noWounds) drawWounds(g, d, J, st.wounds.filter(w => !(o.noHead && w.j === 'head')));
-    drawArm(g, d, def, J.AF, false, st);
-    if (def.frontHand) def.frontHand(g, d, J, st);
+    // 1.10: o.noArmF leaves the near arm off (torn away in a fatality), with a bloody stump at the shoulder
+    if (o.noArmF) { const sh = J.AF.s0; ball(g, sh[0], sh[1], d.shR * 1.05, '#7a0010'); ball(g, sh[0] + 0.6, sh[1] - 0.4, d.shR * 0.42, '#e8e0d0'); }
+    else { drawArm(g, d, def, J.AF, false, st); if (def.frontHand) def.frontHand(g, d, J, st); }
     g.restore();
     return J;
   }

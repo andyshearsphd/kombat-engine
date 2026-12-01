@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.10.0 (2026-11-30)
+
+Options for POTUS Kombat. Every one is off unless a game uses it, so other games play exactly as before.
+
+- Arenas: `tune: n` gives an arena its own fight music (an opponent's own `tune` still wins, for bosses). `pairs: [['a', 'b'], ...]` makes an arena only for those matchups: the ladder uses it whenever the player meets one of them, and single match only offers it for them.
+- `KIT.roster(..., { extras: [...] })`: opponents for single match only (a practice dummy), never playable or on the ladder.
+- A fighter's `deathBy: { winnerId: 'script' }` plays that script instead of FINISH HIM when that fighter wins.
+- Projectiles: `point: true` is thrown by pointing at the sky (a new pose); `boom: n` is an explosion of size n where it lands or hits (fire, smoke, dirt, a deep blast, with `boomSfx`); `linger: sec` keeps it on screen after it hits or lands.
+- Fatalities: a script can set `s.call` to show its own wording in place of FATALITY; `ro.noArmF` draws a fighter with the near arm torn off.
+- `GAME.endingTune`: music for the ending screen, played with the fight-music drums.
+- Sounds: `boom` (a deep explosion with a rumble) and `pew` (a laser zap).
+
 ## 1.9.5 (2026-11-27)
 
 - ABOUT page: the block of text is centred on the page, across and up and down; its lines stay flush left inside the block.

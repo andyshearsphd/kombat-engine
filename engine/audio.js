@@ -199,8 +199,8 @@ const SFX = (() => {
     const chords = t.chords.trim().split(/\s+/).map(c => { const m = /^([A-G])([#b]?)(m?)/.exec(c); return { pc: (NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12, min: !!m[3] }; });
     return Object.assign(t, { steps, ch: chords, cs: t.chordSteps || 16 });
   }
-  let TUNES = null, MENU = null;
-  function setTunes(list, menu) { TUNES = list ? list.map(compile) : null; MENU = menu ? compile(menu) : null; }
+  let TUNES = null, MENU = null, ENDING = null;
+  function setTunes(list, menu, ending) { TUNES = list ? list.map(compile) : null; MENU = menu ? compile(menu) : null; ENDING = ending ? compile(ending) : null; }
   function tuneStep(T, i, t, sd, menu) {
     const s = i & 15, bar = i >> 4, sec = menu ? 'M' : FORM[(bar >> 1) % FORM.length], c = T.ch[Math.floor(i / T.cs) % T.ch.length], r = c.pc + MU.tr;
     if (!menu) {
@@ -226,14 +226,14 @@ const SFX = (() => {
   }
   function music(name, tr = 0, tune = null) {
     if (!ac) return;
-    const T = name === 'fight' && TUNES && tune != null ? TUNES[((tune % TUNES.length) + TUNES.length) % TUNES.length] : name === 'menu' ? MENU : null;
+    const T = name === 'fight' && TUNES && tune != null ? TUNES[((tune % TUNES.length) + TUNES.length) % TUNES.length] : name === 'menu' ? MENU : name === 'ending' ? ENDING || MENU : null;
     if (MU.track === name && MU.tr === tr && MU.tune === T) return;
     MU.track = name; MU.tr = tr; MU.tune = T; MU.step = 0; MU.mstep = 0; MU.next = ac.currentTime + 0.08;
     if (!MU.timer) MU.timer = setInterval(() => {
       if (!MU.track || !ac || muted) { if (ac) MU.next = ac.currentTime + 0.05; return; }
       const T2 = MU.tune, sd = 60 / (T2 && T2.bpm ? T2.bpm : MU.track === 'fight' ? 132 : 92) / 4;
       while (MU.next < ac.currentTime + 0.14) {
-        if (T2) tuneStep(T2, MU.step, MU.next, sd, MU.track !== 'fight');
+        if (T2) tuneStep(T2, MU.step, MU.next, sd, MU.track === 'menu');
         else (MU.track === 'fight' ? fightStep : menuStep)(MU.step, MU.next, sd);
         MU.step++; MU.next += sd;
       }
@@ -245,6 +245,9 @@ const SFX = (() => {
     whoosh: () => noise(0.12, 0.12, 900, 0.7, 'bandpass', 0, 0.02, 2400),
     punch: () => { noise(0.1, 0.45, 500, 0.8, 'lowpass'); tone(120, 0.1, 'sine', 0.4, -60); },
     kick: () => { noise(0.14, 0.5, 380, 0.8, 'lowpass'); tone(90, 0.14, 'sine', 0.45, -40); },
+    // 1.10: a deep explosion with a long rumble, and a sci-fi laser zap
+    boom: () => { noise(0.08, 0.9, 2400, 0.5, 'lowpass'); tone(48, 1.1, 'sine', 0.85, -26); tone(34, 1.4, 'triangle', 0.5, -12, 0.05); noise(1.3, 0.6, 180, 0.6, 'lowpass', 0.04); noise(0.5, 0.35, 900, 0.8, 'bandpass', 0.02); },
+    pew: () => { for (let i = 0; i < 2; i++) { tone(1900, 0.16, 'square', 0.16, -1500, i * 0.19); tone(1300, 0.18, 'sawtooth', 0.1, -1050, i * 0.19); } },
     big: () => { noise(0.3, 0.6, 300, 0.6, 'lowpass'); tone(70, 0.3, 'sine', 0.6, -35); noise(0.25, 0.25, 1800, 1, 'bandpass', 0.02); },
     block: () => { tone(900, 0.05, 'square', 0.12); noise(0.06, 0.2, 2500, 2); },
     splat: () => { noise(0.22, 0.35, 700, 1.2, 'bandpass', 0, 0.01, 200); tone(60, 0.15, 'sine', 0.3, -20); },
