@@ -33,7 +33,14 @@
     ladderGoal: '',           // "19 FIGHTS TO <ladderGoal>" on the ladder screen
     endingLine: '',           // line under the champion on the ending screen
     endingScene: null,        // (g, W, H, t, def, kit) paints the whole ending screen
-    toasty: null,             // { fighter, text }: a head that pops in after some uppercuts
+    toasty: null,             // { fighter, text, chance, combo }: a head that pops in after some uppercuts (chance, default 0.14)
+                              //   1.11: combo: n also pops it in after an n-hit combo
+    popins: null,             // 1.11: { event: { fighter, text, fill, roll, head(g, st) } } cameos for game events (see the README)
+    vsFatalChance: 0.8,       // 1.11: how often the CPU picks a matchup fatality when it has one for this opponent
+    closeWin: 15,             // 1.11: the CPU's health under which a CPU match win counts as close (the closeCpuWin pop-in)
+    difficulty: true,         // 1.11: an EASY / NORMAL / HARD setting on the title screen
+    cpuSkipFatal: 0,          // 1.11: how often a CPU winner just knocks the loser down instead of doing a fatality
+    demo: 20,                 // 1.11: seconds on the title screen before a CPU vs CPU demo fight starts (0 = never)
     winPoses: null,           // (kit) => { id: { fp, fx, draw } }: victory poses
     // fighting
     projectiles: {},          // game-defined projectile kinds (see the README)
@@ -181,7 +188,21 @@
 
   // ---------- state ----------
   let screen = 'title', paused = false, mode = 'ladder';
-  const game = { phase: 'intro', pt: 0, round: 1, timer: 99, time: 0, freeze: 0, shake: 0, flash: 0, banners: [], bubbles: [], toasty: 0, scene: null, script: null };
+  const game = { phase: 'intro', pt: 0, round: 1, timer: 99, time: 0, freeze: 0, shake: 0, flash: 0, banners: [], bubbles: [], toasty: 0, scene: null, script: null, pops: [], demo: false };
+  // 1.11: saved settings and discovered secrets
+  const saveKey = (G.muteKey || 'kombat') + '_';
+  const store = { get(k, d) { try { const v = localStorage.getItem(saveKey + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(saveKey + k, JSON.stringify(v)); } catch (e) {} } };
+  const DIFF = [{ name: 'EASY', cpu: 0.6, hurt: 0.8 }, { name: 'NORMAL', cpu: 1, hurt: 1 }, { name: 'HARD', cpu: 1.3, hurt: 1.15 }];
+  let diff = G.difficulty ? store.get('difficulty', 1) : 1;
+  const found = new Set(store.get('secrets', []));
+  // 1.11: a matchup fatality this fighter has against that opponent, if any
+  const vsFatal = (f, o) => (f.def.vsFatals || []).find(x => [].concat(x.vs).includes(o.def.id));
+  // 1.11: pop-ins: a cameo slides in from the side for a moment (GAME.popins[name])
+  function popin(name, delay = 0) {
+    const P0 = G.popins && G.popins[name]; if (!P0 || game.demo) return;
+    after(delay, () => { game.pops.push({ P: P0, t: 0, life: P0.life || 2.2 }); if (P0.sfx && SFX[P0.sfx]) SFX[P0.sfx](); else SFX.squeak(); });
+  }
   const ladder = { pick: 0, opps: [], rung: 0, stages: [] };
   let p1 = null, p2 = null, projs = [], stage = null, cam = 0, zoom = 1, camDY = 0;
   const sel = { i: 0, o: 0, s: 0 };
@@ -258,6 +279,7 @@
     const CD = G.comboDamage, heal = Math.min(100 - f.hp, n * 2, CD && CD.healCap != null ? CD.healCap : 1e9);
     if (f.hp > 0 && game.phase === 'fight') f.hp += heal;
     banner(n + ' HIT COMBO', { size: 17, fill: 'gold', life: 1.4, y: 52, x: f === p1 ? W * 0.27 : W * 0.73 });
+    if (G.toasty && G.toasty.combo && n >= G.toasty.combo && !game.toasty) { game.toasty = 1.4; SFX.squeak(); }
     if (heal > 0.5) banner('+' + Math.round(heal) + ' HEALTH', { size: 10, fill: 'green', life: 1.4, y: 70, x: f === p1 ? W * 0.27 : W * 0.73 });
     SFX.select();
   }
@@ -321,7 +343,7 @@
     bleed(v, cx, cy, Math.round(dmg * 5), dir, mv.upper ? 1.9 : 1.2);
     gore(v, cx, cy, dir, dmg, mv);
     game.freeze = mv.upper ? 0.11 : dmg >= 10 ? 0.08 : 0.055;
-    if (mv.upper) { game.shake = 5; if (G.toasty && Math.random() < 0.14 && !game.toasty) { game.toasty = 1.4; SFX.squeak(); } }
+    if (mv.upper) { game.shake = 5; if (G.toasty && Math.random() < (G.toasty.chance != null ? G.toasty.chance : 0.14) && !game.toasty) { game.toasty = 1.4; SFX.squeak(); } }
     const heavy = v.def.stats.armor && (mv.fx === 'stun') && v.hp > 0;
     let fx = mv.fx;
     if (heavy) { v.flashT = 0.1; return; }
@@ -348,8 +370,20 @@
   }
   function damage(v, amt, a) {
     if (amt <= 0) return;
+    if (v === p1 && !game.demo) amt *= DIFF[diff].hurt;
     v.hp = Math.max(0, v.hp - amt); v.dmgTaken += amt;
     if (v.hp <= 0 && game.phase === 'fight') ko(v, a);
+    else if (v.def.turn && v.hp > 0 && v.hp <= v.def.turn.hp && game.phase === 'fight') turnCoat(v);
+  }
+  // 1.11: def.turn = { hp, into, word }: below hp health the fighter changes into another fighter mid-fight
+  // (a turncoat changing sides), and stays changed for the rest of the match
+  function turnCoat(v) {
+    const into = ROSTER.ALL[v.def.turn.into], word = v.def.turn.word;
+    if (!into) return;
+    v.def = into; v.d = into.dk; v.snapPose = true; v.turned = true;
+    game.flash = 0.2; game.shake = Math.max(game.shake, 8); SFX.gong();
+    for (let i = 0; i < 16; i++) FX.puff(v.x + rnd(-20, 20), v.y - rnd(10, hurtH(v)), 'rgba(230,230,235,0.7)', 1, 2);
+    if (word) { banner(word, { size: 22, fill: 'blood', life: 1.6, y: 96 }); say(spoken(word)); }
   }
 
   // ---------- round flow ----------
@@ -361,6 +395,10 @@
     a.wins++;
     game.loser = v; game.winner = a;
     const decided = a.wins >= 2;
+    if (game.round === 1) game.r1 = a;
+    // 1.11: pop-ins for a comeback by the player and a close win by the CPU
+    if (decided && a === p1 && game.r1 === p2) popin('comeback', 1.0);
+    if (decided && a === p2 && a.hp < G.closeWin) popin('closeCpuWin', 0.6);
     // 1.10: deathBy: { winnerId: 'script' } plays that script when that fighter wins (a boss who surrenders to one rival)
     const by = v.def.deathBy && v.def.deathBy[a.def.id];
     if (decided && by) { game.phase = 'finishwait'; game.pt = 0; v.finishing = true; v.bossDie = true; v.deathId = by; return; }
@@ -380,6 +418,7 @@
     // stage fatality: uppercut off the trestle
     if (stage.pit && mv.upper) { startFatality(a, v, stage.pit === true ? stage.id : stage.pit); return; }
     v.dead = true; v.finishing = false;
+    popin(a === p1 ? 'missedFatality' : 'cpuNoFatality', 1.2);
     SFX[mv.snd || 'punch'](); bleed(v, v.x, v.y - hurtH(v) * 0.7, 30, a.face, 1.4);
     launch(v, a.face * 200, -320);
     game.phase = 'matchend'; game.pt = 0;
@@ -387,9 +426,12 @@
   }
   function startFatality(a, v, id) {
     game.phase = 'fatality'; game.pt = 0;
+    const vf = vsFatal(a, v);
+    if (a === p1 && !game.demo && vf && vf.id === id && !found.has(id)) { found.add(id); store.set('secrets', [...found]); }
     a.state = 'script'; v.state = 'script'; a.move = null; v.move = null; v.finishing = false;
     projs = [];
     game.banners = [];
+    game.fz = null;
     game.script = FATAL.start(id || (a.def.fatal ? a.def.fatal.id : 'generic'), a, v, fatalAPI);
   }
   const fatalAPI = {
@@ -402,10 +444,13 @@
     scene: fn => { game.scene = fn; },
     setCam: v => { cam = v; zoom = 1; },
     hurtH,
+    get stage() { return stage && stage.id; },   // 1.11: the arena's id
+    zoom: (z, x, y) => { game.fz = z && z !== 1 ? { z, x, y } : null; if (!game.fz) { zoom = 1; camDY = 0; } },   // 1.11: zoom in on x (and y), or zoom(1) to go back
+    popin,                                        // 1.11: popin(name, delay) shows one of GAME.popins
   };
   function bossDeath(v) {
     game.phase = 'fatality'; game.pt = 0;
-    v.state = 'script'; setWin(game.winner);
+    v.state = 'script'; setWin(game.winner); game.fz = null;
     game.script = FATAL.start(v.deathId || v.def.death || 'generic', game.winner, v, fatalAPI);
   }
   function startRound() {
@@ -438,8 +483,9 @@
     game.pairDef = meta.pair || null; game.firstDef = oppDef;
     const lv = ladder.rung / Math.max(1, ladder.opps.length - 1);
     p2.cpu.lvl = oppDef.cpuLvl != null ? oppDef.cpuLvl : mode === 'single' ? (oppDef.boss ? 0.6 : 0.38) : oppDef.boss ? 0.55 + lv * 0.2 : 0.12 + lv * 0.5;
+    if (!game.demo) p2.cpu.lvl = Math.min(0.97, p2.cpu.lvl * DIFF[diff].cpu);   // 1.11: the difficulty setting
     stage = STAGES.get(ladder.stages[ladder.rung]);
-    game.round = 1;
+    game.round = 1; game.r1 = null; game.pops = [];
     screen = 'play'; paused = false;
     // the tune: the opponent's own (bosses), else the arena's (1.10), else the next in the rotation
     const stTune = STAGES.tune ? STAGES.tune(stage.id) : null;
@@ -473,6 +519,7 @@
   window.addEventListener('keydown', e => {
     if (!keys.has(e.code)) { if (e.code === 'KeyJ' || e.code === 'KeyZ') press.P = true; if (e.code === 'KeyK' || e.code === 'KeyX') press.K = true; }
     keys.add(e.code);
+    if (game.demo && screen === 'play') { endDemo(); SFX.unlock(); return; }
     if ((e.code === 'KeyP' || e.code === 'Escape') && screen === 'play') { paused = !paused; }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if ((e.code === 'Enter' || e.code === 'Space') && screen !== 'play') uiKey();
@@ -509,6 +556,7 @@
   }
   function pressStart(id, x, y) {
     SFX.unlock();
+    if (game.demo && screen === 'play') { endDemo(); return; }
     if (screen === 'play' && !paused && game.phase !== 'fatality') {
       if (x < window.innerWidth * 0.5) { if (stickId === null) { stickId = id; stickOrigin = [x, y]; stickPeak = 0; placeStick(x, y); setKnob(0, 0); stickVec = [0, 0]; } return; }
       const hits = btnZone(x, y);
@@ -605,6 +653,8 @@
       f.matrix = 0.8; game.slow = Math.max(game.slow || 0, 0.25); SFX.whoosh(); return;
     }
     if ((c.P || c.K) && game.phase === 'finish' && game.winner === f) {
+      const vf = vsFatal(f, o);
+      if (vf && c[vf.btn] && motion(f, vf.motion, vf.win || 0.75)) { f.hist = []; startFatality(f, o, vf.id); return; }
       for (const fs of f.def.fatalList) if (c[fs.btn] && motion(f, fs.motion, fs.win || 0.75)) { f.hist = []; startFatality(f, o, fs.id); return; }
     }
     for (const sp of f.def.specials) {
@@ -654,7 +704,8 @@
     if (game.phase === 'finish' && game.winner === f) {
       c.fatalT += dt;
       if (c.fatalT > 0.9) {
-        if (c.fatalT < 1.15) c.doFatal = f.def.fatalList.length > 0;
+        if (c.fatalT < 1.15) { c.doFatal = f.def.fatalList.length > 0 && Math.random() > (G.cpuSkipFatal || 0); c.vs = vsFatal(f, o) && Math.random() < G.vsFatalChance; }
+        if (c.doFatal && c.vs) { startFatality(f, o, vsFatal(f, o).id); return out; }
         if (c.doFatal) { const L = f.def.fatalList, fs = L.length > 1 && Math.random() < (L.length > 2 ? 0.55 : 0.25) ? L[1 + ((Math.random() * (L.length - 1)) | 0)] : L[0]; startFatality(f, o, fs.id); return out; }
         if (dist > 50) out.tok = 'F'; else out.P = true;
       }
@@ -1347,7 +1398,12 @@
   const VW = () => W / zoom;
   function limits() { return [Math.max(20, cam + VW() * 0.25), Math.min(AW - 20, cam + VW() * 0.75)]; }
   function updateCam(dt) {
-    if (game.phase === 'fatality') { zoom = 1; camDY = 0; return; }
+    if (game.phase === 'fatality') {
+      // 1.11: a fatality can zoom the camera in on a point (api.zoom(z, x, y)); otherwise the shot stays wide
+      if (game.fz) { const f = game.fz, u = Math.min(1, dt * 3); zoom += (f.z - zoom) * u; camDY += ((f.y != null ? (FLOOR - f.y) * (zoom - 1) * 0.9 : 0) - camDY) * u; cam += (clamp(f.x - VW() / 2, 0, AW - VW()) - cam) * u; }
+      else { zoom = 1; camDY = 0; }
+      return;
+    }
     const w = game.winner;
     if (w && w.state === 'win' && ['roundend', 'matchend', 'fatalend'].includes(game.phase)) {
       const topW = w.y - hurtH(w) * 1.32, zt = clamp((FLOOR + 14 - 72) / Math.max(1, FLOOR - topW), 0.8, 1.18);
@@ -1394,6 +1450,8 @@
     if (game.shake > 0) game.shake = Math.max(0, game.shake - dt * 18);
     if (game.flash > 0) game.flash -= dt;
     if (game.toasty > 0) game.toasty -= dt;
+    for (const p of game.pops) p.t += dt;
+    game.pops = game.pops.filter(p => p.t < p.life);
     for (const b of game.banners) b.t += dt;
     game.banners = game.banners.filter(b => b.t < b.life);
     for (const b of game.bubbles) b.t += dt;
@@ -1415,6 +1473,7 @@
       if (game.timer <= 0) { game.timer = 0; timeUp(); }
     }
     if (ph === 'finish' && game.pt > 6) {
+      popin(game.winner === p1 ? 'missedFatality' : 'cpuNoFatality', 0.8);
       const v = game.loser; v.finishing = false; v.dead = true; launch(v, -v.face * 60, -120); game.phase = 'matchend'; game.pt = 0; winText(game.winner);
     }
     if (ph === 'fatality') {
@@ -1427,7 +1486,8 @@
     if (['fight', 'finish', 'finishwait'].includes(game.phase)) {
       const can = game.phase !== 'finishwait' || true;
       let c1 = { tok, P: game.time - p1.bufP < 0.14, K: game.time - p1.bufK < 0.14, B: btn.B };
-      if (window.MK_P1AI) { if (!p1.cpu) p1.cpu = { t: 0.5, walk: 0, lvl: 0.6, blockT: 0, fatalT: 0 }; c1 = ai(p1, p2, dt); }
+      if (game.demo) c1 = ai(p1, p2, dt);
+      else if (window.MK_P1AI) { if (!p1.cpu) p1.cpu = { t: 0.5, walk: 0, lvl: 0.6, blockT: 0, fatalT: 0 }; c1 = ai(p1, p2, dt); }
       if (can && !p1.finishing && !(game.phase === 'finish' && game.loser === p1)) {
         const before = p1.state;
         act(p1, p2, c1);
@@ -1459,18 +1519,20 @@
   function afterFatality(call) {
     const w = game.winner;
     game.phase = 'fatalend'; game.pt = 0;
-    if (game.loser.bossDie) { winText(w); setWin(w); return; }
+    if (w === p2) popin('cpuFatality', 3.2);
+    if (game.loser.bossDie) { winText(w); setWin(w); if (call) after(1.3, () => { banner(call, { size: 32, fill: 'blood', life: 3.6, y: 56, drip: 1, blood: 1, hold: 1.1, dock: { y: 50, size: 19 } }); say(spoken(call).replace(/"/g, '')); }); return; }
     setWin(w); w.scriptPose = null;
     // the announcer calls the winner, then FATALITY, then FLAWLESS VICTORY if the winner took no damage
     const flawless = w.dmgTaken <= 0;
     banner(w.def.name + ' ' + CALL.wins, { size: 24, fill: 'gold', life: 4.8, y: 40, hold: 0.8, dock: { y: 30, size: 15 } });
     after(1.3, () => banner(call || CALL.fatality, { size: 32, fill: 'blood', life: 3.6, y: 56, drip: 1, blood: 1, hold: 1.1, dock: { y: 50, size: 19 } }));
     if (flawless) after(2.7, () => banner(CALL.flawless, { size: 12, fill: 'fire', y: 74, life: 2.4 }));
-    const lines = [spokenName(w.def) + ' ' + spoken(CALL.wins), spoken(CALL.fatality)];
+    const lines = [spokenName(w.def) + ' ' + spoken(CALL.wins), spoken(call || CALL.fatality).replace(/"/g, '')];   // 1.11: the announcer says a script's own call too
     if (flawless) lines.push(spoken(CALL.flawless));
     SFX.sayAll(lines);
   }
   function endMatch() {
+    if (game.demo) { endDemo(); return; }
     const won = game.winner === p1;
     if (mode === 'single') { screen = 'result'; game.pt = 0; SFX.music('menu'); return; }
     if (won) {
@@ -1630,12 +1692,36 @@
       const td = ROSTER.ALL[G.toasty.fighter]; if (td) R.drawHeadAt(ctx, { def: td, d: td.dk }, x, y + 34, -0.2, 1.4, { t: game.time });
       TXT.draw(ctx, G.toasty.text, x - 30, y + 10, { size: 12, align: 'right', fill: 'purple' });
     }
+    drawPops();
+    if (game.demo && Math.sin(game.time * 4) > -0.2) TXT.draw(ctx, 'DEMO  TAP TO PLAY', W / 2, H - 22, { size: 12, align: 'center', fill: 'gold' });
     if (game.phase === 'finish') { const left = Math.max(0, 6 - game.pt); if (left < 3) TXT.draw(ctx, String(Math.ceil(left)), W / 2, 100, { size: 18, align: 'center', fill: 'red' }); }
   }
+  // 1.11: pop-in cameos. A head slides in from the right with its line (like the toasty), or with roll: true
+  // the whole fighter rolls in from the left along the bottom of the screen and stops
+  function drawPops() {
+    for (const p of game.pops) {
+      const P0 = p.P, L = p.life, u = p.t < 0.3 ? ease(p.t / 0.3) : p.t > L - 0.3 ? ease((L - p.t) / 0.3) : 1;
+      const def = P0.fighter && ROSTER.ALL[P0.fighter];
+      if (P0.roll && def) {
+        const x = -60 + 130 * u, y = H - 6;
+        R.digi(ctx, x, y, gg => { gg.save(); gg.translate(x, y); gg.scale(0.62, 0.62); gg.translate(-x, -y); const fk = { def, d: def.dk, x, y, face: 1, t: game.time, st: {} }; R.draw(gg, fk, def.chair ? chairPose(fk, PS.stance(game.time)) : PS.stance(game.time)); gg.restore(); }, { box: [60, 10, 160, 200] });
+        TXT.draw(ctx, P0.text, x + 36, H - 112, { size: P0.size || 16, align: 'left', fill: P0.fill || 'gold' });
+      } else if (!def && !P0.head) {
+        // just the word, slammed across the middle of the screen
+        const sc = p.t < 0.15 ? 1.6 - p.t * 4 : 1;
+        ctx.globalAlpha = clamp(u, 0, 1); TXT.draw(ctx, P0.text, W / 2, 96 - (P0.size || 30) * sc / 2, { size: Math.round((P0.size || 30) * sc), align: 'center', fill: P0.fill || 'fire' }); ctx.globalAlpha = 1;
+      } else {
+        const x = W - 46 * u + 8, y = 26;
+        if (P0.head) { ctx.save(); ctx.translate(x, y + 34); ctx.rotate(-0.2); ctx.scale(1.4, 1.4); P0.head(ctx, { t: game.time }); ctx.restore(); }
+        else if (def) R.drawHeadAt(ctx, { def, d: def.dk }, x, y + 34, -0.2, 1.4, { t: game.time });
+        TXT.draw(ctx, P0.text, x - 30, y + 10, { size: P0.size || 12, align: 'right', fill: P0.fill || 'purple' });
+      }
+    }
+  }
   function renderPlay() {
-    elControls.classList.toggle('on', !paused && game.phase !== 'fatality');
+    elControls.classList.toggle('on', !paused && game.phase !== 'fatality' && !game.demo);
     // the pause button hides while paused: the pause menu has its own RESUME
-    elPause.classList.toggle('on', !paused);
+    elPause.classList.toggle('on', !paused && !game.demo);
     if (elPause.textContent !== 'II PAUSE') elPause.textContent = 'II PAUSE';
     drawWorld();
     grit();
@@ -1683,6 +1769,15 @@
     g.fillStyle = '#9a000c'; for (let i = 0; i < 4; i++) g.fillRect(-6 + i * 5, r * 0.55, 2, 4 + ((t * 6 + i * 3) % 8));
     g.restore();
   }
+  let titleT = 0;
+  // 1.11: demo mode: two random fighters, CPU vs CPU, in a random arena. Any tap or key goes back to the title.
+  function startDemo() {
+    titleT = 0; const F = ROSTER.FIGHTERS, a = (Math.random() * F.length) | 0; let b = a; while (b === a) b = (Math.random() * F.length) | 0;
+    game.demo = true; mode = 'demo'; ladder.pick = a; ladder.opps = [F[b]]; ladder.meta = [{}];
+    const rot = STAGES.ROTATION; ladder.stages = [rot[(Math.random() * rot.length) | 0]]; ladder.rung = 0;
+    startMatch(); p1.cpu = { t: 0.5, walk: 0, lvl: 0.55, blockT: 0, fatalT: 0 }; p2.cpu.lvl = 0.55;
+  }
+  function endDemo() { game.demo = false; titleT = 0; LATER.length = 0; FX.reset(); screen = 'title'; SFX.music('menu'); }
   function renderTitle() {
     elControls.classList.remove('on'); elPause.classList.remove('on');
     bgDark(); ui = [];
@@ -1710,6 +1805,11 @@
     const go = m => () => { mode = m; if (G.selectStart) { const k = ROSTER.FIGHTERS.findIndex(d => d.id === G.selectStart); if (k >= 0) sel.i = k; } SFX.gong(); SFX.music('menu'); screen = 'select'; say(spoken(CALL.choose || 'choose your fighter')); };
     uiButton('SINGLE MATCH', W / 2 - 152, 196, 144, 28, go('single'), 'gold', 15);
     uiButton('ARCADE LADDER', W / 2 + 8, 196, 144, 28, go('ladder'), 'fire', 15);
+    // 1.11: the difficulty, saved between visits
+    if (G.difficulty) uiButton(DIFF[diff].name, W - 70, H - 25, 66, 21, () => { diff = (diff + 1) % DIFF.length; store.set('difficulty', diff); SFX.blip(); titleT = 0; }, 'gold', 11);
+    // 1.11: left alone on the title screen, the game plays a CPU vs CPU demo fight
+    titleT += 1 / 60;
+    if (G.demo && titleT > G.demo) startDemo();
     // 1.9.3: GAME.about, optional: an ABOUT button in the corner opens a page of the game maker's own words
     if (G.about) uiButton('ABOUT', 4, H - 25, 52, 21, () => { SFX.gong(); screen = 'about'; }, 'gold', 11);
     grit();
@@ -1920,15 +2020,18 @@
       ['KICK while knocked down', def.chair ? 'KIP-UP CHAIR SPIN' : 'KIP-UP SPIN KICK', 2],
       ...def.specials.map(sp => [sp.label, sp.name, 1]),
       ...def.fatalList.map(fs => ['FINISH: ' + fs.label, 'FATALITY: ' + fs.name, 1]),
+      // 1.11: matchup fatalities are secrets: listed by opponent, revealed once the player has done one
+      ...(def.vsFatals || []).map(fs => { const who = [...new Set([].concat(fs.vs).map(id => ROSTER.ALL[id] ? ROSTER.ALL[id].short || ROSTER.ALL[id].name : id))].join(' / ');
+        return found.has(fs.id) ? ['FINISH vs ' + who + ': ' + fs.label, 'SECRET: ' + fs.name, 1] : ['FINISH vs ' + who + ': ???', 'SECRET FATALITY', 3]; }),
       pits.length ? ['FINISH: DOWN + PUNCH', 'STAGE FATALITY at ' + (pits.length > 1 ? pits.slice(0, -1).join(', ') + ' or ' + pits[pits.length - 1] : pits[0]), 1] : null,
     ].filter(Boolean);
-    const rh = Math.min(12.5, 188 / rows.length);
+    const rh = Math.min(12.5, 192 / rows.length);
     rows.forEach((r, i) => {
       const y = 30 + i * rh, hl = r[2];
       // shrink a line until it fits its half of the screen
       const fit = str => { let z = 9; while (z > 6 && TXT.width(g, str, z) > W / 2 - 12) z -= 0.5; return z; };
-      TXT.draw(g, r[0], W / 2 - 6, y, { size: fit(r[0]), align: 'right', fill: hl === 1 ? 'fire' : hl === 2 ? 'green' : 'white', italic: false });
-      TXT.draw(g, r[1], W / 2 + 6, y, { size: fit(r[1]), align: 'left', fill: hl === 1 ? 'gold' : hl === 2 ? 'green' : '#c8c8d0', italic: false });
+      TXT.draw(g, r[0], W / 2 - 6, y, { size: fit(r[0]), align: 'right', fill: hl === 1 ? 'fire' : hl === 2 ? 'green' : hl === 3 ? 'purple' : 'white', italic: false });
+      TXT.draw(g, r[1], W / 2 + 6, y, { size: fit(r[1]), align: 'left', fill: hl === 1 ? 'gold' : hl === 2 ? 'green' : hl === 3 ? 'purple' : '#c8c8d0', italic: false });
     });
     uiButton('BACK', W - 70, H - 26, 62, 22, () => { screen = movesBack; if (movesBack === 'play') paused = true; SFX.blip(); }, 'gold', 13);
   }
@@ -2049,13 +2152,15 @@
     uiButton('QUIT', bx, 172, 120, 26, () => { paused = false; screen = 'title'; FX.reset(); SFX.blip(); SFX.music('menu'); });
   }
   function uiTap(x, y) {
+    if (game.demo && screen === 'play') { endDemo(); return; }
+    titleT = 0;
     const r = cv.getBoundingClientRect(), cx = (x - r.left) / r.width * W, cy = (y - r.top) / r.height * H;
     if (uiPress) return;
     for (let i = ui.length - 1; i >= 0; i--) { const b = ui[i]; if (cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h) {
       if (b.btn) { uiPress = b; SFX.blip(); setTimeout(() => { const p = uiPress; uiPress = null; if (p) { ui = []; p.fn(); } }, 130); return; }
       ui = []; b.fn(); return; } }
   }
-  function uiKey() { if (ui.length) { const b = ui[ui.length - 1]; ui = []; b.fn(); } }
+  function uiKey() { titleT = 0; if (game.demo && screen === 'play') { endDemo(); return; } if (ui.length) { const b = ui[ui.length - 1]; ui = []; b.fn(); } }
 
   function render() {
     R.digi.frame++;
@@ -2108,6 +2213,6 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') paused = true; });
 
   window.MK = { game, ladder, sel, get p1() { return p1; }, get p2() { return p2; }, get screen() { return screen; }, set screen(v) { screen = v; }, startMatch, newLadder, startFatality, startSpecial, PS, MV,
-    set paused(v) { paused = v; }, get cam() { return cam; }, set cam(v) { cam = v; }, act, applyHit, contact, tryHit, projs: () => projs };
+    set paused(v) { paused = v; }, get cam() { return cam; }, set cam(v) { cam = v; }, act, applyHit, contact, tryHit, projs: () => projs, startDemo, popin, get diff() { return diff; } };
   if (AUTO) setTimeout(() => { const q = new URLSearchParams(location.search); ladder.pick = +(q.get('p') || 0); newLadder(); if (q.get('o')) { const o = ROSTER.ALL[q.get('o')]; ladder.opps[0] = o; } if (q.get('s')) ladder.stages[0] = q.get('s'); startMatch(); }, 600);
 })();

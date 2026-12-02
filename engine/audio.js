@@ -190,6 +190,8 @@ const SFX = (() => {
   }
   // ---------- game tunes played over the industrial kit ----------
   // tune: { name, bpm, notes: 'E4/2 D4/2 r/4 ...' (note or r, '/' length in 16th steps), chords: 'C G Am F' (one per chordSteps, default 16) }
+  // 1.11: follow: true keeps the chords in step with the melody instead of the drum bars, so they still match
+  // after the drum-only sections; write the melody in whole bars, starting on a downbeat (a pickup goes at the end)
   const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   function midi(n) { const m = /^([A-G])([#b]?)(-?\d)$/.exec(n); if (!m) return null; return 12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0); }
   function compile(t) {
@@ -202,7 +204,7 @@ const SFX = (() => {
   let TUNES = null, MENU = null, ENDING = null;
   function setTunes(list, menu, ending) { TUNES = list ? list.map(compile) : null; MENU = menu ? compile(menu) : null; ENDING = ending ? compile(ending) : null; }
   function tuneStep(T, i, t, sd, menu) {
-    const s = i & 15, bar = i >> 4, sec = menu ? 'M' : FORM[(bar >> 1) % FORM.length], c = T.ch[Math.floor(i / T.cs) % T.ch.length], r = c.pc + MU.tr;
+    const s = i & 15, bar = i >> 4, sec = menu ? 'M' : FORM[(bar >> 1) % FORM.length], c = T.ch[Math.floor((T.follow ? MU.mstep % T.steps.length : i) / T.cs) % T.ch.length], r = c.pc + MU.tr;
     if (!menu) {
       if (sec !== 'D' && KICK[s]) DR.kick(t);
       if (sec !== 'A' && SNARE[s]) DR.snare(t);

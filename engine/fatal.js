@@ -52,5 +52,6 @@ const FATAL = (() => {
   const kit = { R, P, PI, rnd, lerp, pick, ease, walkTo, J, prop, center, headGib, skullGib };
   function add(make, o = {}) { Object.assign(S, make(kit)); for (const id of o.noCenter || []) NOCENTER.add(id); }
   const has = id => !!S[id];
-  return { start, add, has, kit };
+  const get = id => S[id];   // 1.11: a script by id, so a game can wrap or reuse one
+  return { start, add, has, get, kit };
 })();
