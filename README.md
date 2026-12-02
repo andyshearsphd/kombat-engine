@@ -226,7 +226,7 @@ window.GAME = {
   endingLine: '...',                       // under the champion on the ending screen
   endingScene(g, W, H, t, def, kit) { },   // paints the whole ending screen; kit is { R, P, PS, TXT, FLOOR }
   toasty: { fighter: 'hippo', text: 'SQUARE SLICED!', chance: 0.14, combo: 0 },  // a head that pops in after some uppercuts (1.11: chance, combo)
-  popins: { cpuFatality: { fighter, text }, closeCpuWin, missedFatality, comeback: { fighter, roll: true, text }, cpuNoFatality },  // 1.11
+  popins: { cpuFatality: { fighter, text }, closeCpuWin, missedFatality, cpuMissedFatality, comeback: { fighter, roll: true, text }, cpuNoFatality },  // 1.11
   difficulty: false, demo: 0,              // 1.11: EASY/NORMAL/HARD on the title screen; seconds before a demo fight
   winPoses(K) { return { hippo: { fp(t) { }, fx(f, t) { }, draw(g, f, t) { } } }; },
 
@@ -238,7 +238,7 @@ window.GAME = {
   wallPush: true,                          // the default
   cpuWallEscape: true,                     // the default
   spacing: 0.78,                           // the default; 1.11: 1.0 = firm spacing and point-blank hits
-  vsFatalChance: 0.8, closeWin: 15, cpuSkipFatal: 0,   // 1.11 defaults
+  vsFatalChance: 0.8, closeWin: 15, cpuSkipFatal: 0, cpuFumble: 0,   // 1.11 defaults
 
   // sound
   calls: { fight: 'FIGHT!', round: 'ROUND', finish: 'FINISH %s!', fatality: 'FATALITY', flawless: 'FLAWLESS VICTORY', wins: 'WINS', next: 'NEXT FIGHTER', mirror: 'MIRROR MATCH', endurance: 'ENDURANCE' },

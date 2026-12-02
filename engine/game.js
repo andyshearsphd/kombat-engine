@@ -40,6 +40,7 @@
     closeWin: 15,             // 1.11: the CPU's health under which a CPU match win counts as close (the closeCpuWin pop-in)
     difficulty: false,        // 1.11: true puts an EASY / NORMAL / HARD setting on the title screen
     cpuSkipFatal: 0,          // 1.11: how often a CPU winner just knocks the loser down instead of doing a fatality
+    cpuFumble: 0,             // 1.11: how often a CPU winner dithers until the FINISH moment passes (the cpuMissedFatality pop-in)
     demo: 0,                  // 1.11: seconds on the title screen before a CPU vs CPU demo fight starts (0 = never)
     winPoses: null,           // (kit) => { id: { fp, fx, draw } }: victory poses
     // fighting
@@ -705,7 +706,8 @@
     if (game.phase === 'finish' && game.winner === f) {
       c.fatalT += dt;
       if (c.fatalT > 0.9) {
-        if (c.fatalT < 1.15) { c.doFatal = f.def.fatalList.length > 0 && Math.random() > (G.cpuSkipFatal || 0); c.vs = vsFatal(f, o) && Math.random() < G.vsFatalChance; }
+        if (c.fatalT < 1.15) { c.fumble = Math.random() < (G.cpuFumble || 0); c.doFatal = !c.fumble && f.def.fatalList.length > 0 && Math.random() > (G.cpuSkipFatal || 0); c.vs = vsFatal(f, o) && Math.random() < G.vsFatalChance; }
+        if (c.fumble) return out;   // 1.11: stands there until the moment passes
         if (c.doFatal && c.vs) { startFatality(f, o, vsFatal(f, o).id); return out; }
         if (c.doFatal) { const L = f.def.fatalList, fs = L.length > 1 && Math.random() < (L.length > 2 ? 0.55 : 0.25) ? L[1 + ((Math.random() * (L.length - 1)) | 0)] : L[0]; startFatality(f, o, fs.id); return out; }
         if (dist > 50) out.tok = 'F'; else out.P = true;
@@ -1486,7 +1488,7 @@
       if (game.timer <= 0) { game.timer = 0; timeUp(); }
     }
     if (ph === 'finish' && game.pt > 6) {
-      popin(game.winner === p1 ? 'missedFatality' : 'cpuNoFatality', 0.8);
+      popin(game.winner === p1 ? 'missedFatality' : 'cpuMissedFatality', 0.8);   // the moment passed
       const v = game.loser; v.finishing = false; v.dead = true; launch(v, -v.face * 60, -120); game.phase = 'matchend'; game.pt = 0; winText(game.winner);
     }
     if (ph === 'fatality') {
