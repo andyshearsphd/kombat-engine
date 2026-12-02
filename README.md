@@ -8,7 +8,7 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
-**1.10.0** adds options for POTUS Kombat, all off unless a game uses them: arena music (`tune`) and matchup-only arenas (`pairs`) on arenas; single-match-only opponents (`extras`); a boss who dies differently against one rival (`deathBy`); a projectile called down by pointing (`point`), explosions (`boom`), beams that hold (`linger`); a fatality's own banner wording (`s.call`); a torn-off arm (`ro.noArmF`); ending music (`GAME.endingTune`); and two sounds, `boom` and `pew`.
+**1.11.0** adds options for POTUS Kombat, all off unless a game uses them: firmer body spacing with point-blank hits (`spacing`), secret matchup-only fatalities (`vsFatals`), pop-in cameos for game events (`popins`), fighters who change sides mid-fight (`turn`), a difficulty setting (`difficulty`), a title-screen demo fight (`demo`), a fatality camera zoom (`api.zoom`), and tunes whose chords follow the melody (`follow`). See CHANGELOG.md.
 
 **1.9.5** centres the ABOUT page's block of text on the page.
 
@@ -29,7 +29,7 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | Game | Repo | Engine version |
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.9.5 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.10.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.11.0 |
 
 ## Controls
 
@@ -225,7 +225,9 @@ window.GAME = {
   ladderGoal: 'CITY HALL',                 // "19 FIGHTS TO CITY HALL"
   endingLine: '...',                       // under the champion on the ending screen
   endingScene(g, W, H, t, def, kit) { },   // paints the whole ending screen; kit is { R, P, PS, TXT, FLOOR }
-  toasty: { fighter: 'hippo', text: 'SQUARE SLICED!' },  // a head that pops in after some uppercuts
+  toasty: { fighter: 'hippo', text: 'SQUARE SLICED!', chance: 0.14, combo: 0 },  // a head that pops in after some uppercuts (1.11: chance, combo)
+  popins: { cpuFatality: { fighter, text }, closeCpuWin, missedFatality, comeback: { fighter, roll: true, text }, cpuNoFatality },  // 1.11
+  difficulty: false, demo: 0,              // 1.11: EASY/NORMAL/HARD on the title screen; seconds before a demo fight
   winPoses(K) { return { hippo: { fp(t) { }, fx(f, t) { }, draw(g, f, t) { } } }; },
 
   // fighting
@@ -235,13 +237,15 @@ window.GAME = {
   juggleCap: 3,                            // the default; 0 switches it off
   wallPush: true,                          // the default
   cpuWallEscape: true,                     // the default
+  spacing: 0.78,                           // the default; 1.11: 1.0 = firm spacing and point-blank hits
+  vsFatalChance: 0.8, closeWin: 15, cpuSkipFatal: 0,   // 1.11 defaults
 
   // sound
   calls: { fight: 'FIGHT!', round: 'ROUND', finish: 'FINISH %s!', fatality: 'FATALITY', flawless: 'FLAWLESS VICTORY', wins: 'WINS', next: 'NEXT FIGHTER', mirror: 'MIRROR MATCH', endurance: 'ENDURANCE' },
   voice: { pitch: 0.2, rate: 0.82, prefer: /Daniel|Fred/i, radio: false },  // radio adds old-broadcast crackle
   voiceClips: 'voice/',                    // recorded announcer clips: manifest.json plus one .mp3 per phrase
   muteKey: 'mk_muted',                     // where the mute setting is saved
-  tunes: [{ name, bpm: 132, notes: 'C5/2 C5/2 D5/2 E5/2 ...', chords: 'C G C F', chordSteps: 16 }],  // fight music; an opponent's tune: n picks one, otherwise it rotates
+  tunes: [{ name, bpm: 132, notes: 'C5/2 C5/2 D5/2 E5/2 ...', chords: 'C G C F', chordSteps: 16, follow: false }],  // fight music; an opponent's tune: n picks one, otherwise it rotates (1.11: follow)
   menuTune: { name, bpm: 92, notes, chords },
   endingTune: { name, bpm: 132, notes, chords },   // 1.10: played on the ending screen
 };

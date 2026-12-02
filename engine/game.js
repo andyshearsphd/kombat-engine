@@ -38,9 +38,9 @@
     popins: null,             // 1.11: { event: { fighter, text, fill, roll, head(g, st) } } cameos for game events (see the README)
     vsFatalChance: 0.8,       // 1.11: how often the CPU picks a matchup fatality when it has one for this opponent
     closeWin: 15,             // 1.11: the CPU's health under which a CPU match win counts as close (the closeCpuWin pop-in)
-    difficulty: true,         // 1.11: an EASY / NORMAL / HARD setting on the title screen
+    difficulty: false,        // 1.11: true puts an EASY / NORMAL / HARD setting on the title screen
     cpuSkipFatal: 0,          // 1.11: how often a CPU winner just knocks the loser down instead of doing a fatality
-    demo: 20,                 // 1.11: seconds on the title screen before a CPU vs CPU demo fight starts (0 = never)
+    demo: 0,                  // 1.11: seconds on the title screen before a CPU vs CPU demo fight starts (0 = never)
     winPoses: null,           // (kit) => { id: { fp, fx, draw } }: victory poses
     // fighting
     projectiles: {},          // game-defined projectile kinds (see the README)
@@ -48,7 +48,7 @@
     comboDamage: { from: 3, scale: 0.85, cap: 30, healCap: 6 },  // hits after the 3rd of a combo shrink; one combo takes at most cap
     juggleCap: 3,             // launches per trip through the air before the opponent can't be hit until they land (0 = off)
     wallPush: true,           // hitting someone pinned at the edge pushes the attacker back instead
-    spacing: 1.0,             // 1.11: how close two standing bodies can get, as a share of their widths (0.78 = the old rule)
+    spacing: 0.78,            // 1.11: how close two standing bodies can get, as a share of their widths; 1.0 = firm spacing plus point-blank hits
     cpuWallEscape: true,      // a cornered CPU tries harder to get out
     // sound
     calls: null,              // announcer wording: { fight, round, finish, fatality, flawless, wins, next, mirror, endurance }
@@ -1392,7 +1392,7 @@
     const a = p1, b = p2;
     const both = ['script', 'held'];
     if (both.includes(a.state) || both.includes(b.state) || a.hidden || b.hidden || [a, b].some(f => f.state === 'attack' && f.move && (f.move.kind === 'wallrun' || f.move.kind === 'phase'))) return;
-    if (a.state === 'down' || b.state === 'down' || a.dead || b.dead) return;
+    if (G.spacing >= 0.9 && (a.state === 'down' || b.state === 'down' || a.dead || b.dead)) return;   // firm spacing lets you stand over a fallen foe
     const hi = a.y < b.y ? a : b, lo = hi === a ? b : a;
     const over = G.spacing < 0.9 ? (a.y < FLOOR - 40 || b.y < FLOOR - 40) : hi.y < lo.y - hurtH(lo) * 0.72;
     const minD = (halfW(a) + halfW(b)) * G.spacing;

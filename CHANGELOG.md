@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.11.0 (2026-12-02)
+
+Options for POTUS Kombat. Every one is off unless a game uses it, so other games play exactly as before.
+
+- Body spacing: `GAME.spacing` (default 0.78, the old rule) is how close two standing fighters can get, as a share of their body widths. At 1.0 they keep a firm distance at all times, someone in the air only passes over if they're really above the other's head, a push against the edge of the screen goes to the other fighter, and when two fighters are jammed together a short strike connects whichever side they're on.
+- Matchup fatalities: `vsFatals: [{ vs: id or [ids], id, name }]` on a fighter, all on DOWN, UP + PUNCH and only against that opponent. The CPU uses one when it has one (`GAME.vsFatalChance`, default 0.8). The move list shows them as SECRET FATALITY until the player has done one; found secrets are saved.
+- Pop-ins: `GAME.popins = { event: { fighter, text, fill, size, roll, head, sfx, life } }` for five events: `cpuFatality`, `closeCpuWin` (the CPU wins the match with less than `GAME.closeWin` health, default 15), `missedFatality`, `comeback` (the player wins after losing round one) and `cpuNoFatality`. A head slides in like the toasty; `roll: true` rolls the whole fighter in along the bottom; with no fighter or head, the word alone slams across the screen. `GAME.toasty` takes `chance` (default 0.14) and `combo: n` (also after an n-hit combo). `GAME.cpuSkipFatal` (default 0): how often a CPU winner just knocks the loser down instead.
+- Turncoats: `turn: { hp, into, word }` on a fighter changes them into another fighter mid-fight once their health drops to `hp`, and they stay changed. `KIT.roster(..., { hidden: [...] })` holds fighters that are never listed (the other side of a turncoat, cameo people).
+- `GAME.difficulty: true` puts EASY / NORMAL / HARD on the title screen, saved between visits: the CPU's level and the damage the player takes scale with it.
+- `GAME.demo: seconds`: left that long on the title screen, two random fighters fight CPU vs CPU in a random arena; any tap or key goes back.
+- Fatalities: `api.zoom(z, x, y)` zooms the camera in during a fatality (`api.zoom(1)` goes back); `api.stage` is the arena's id; `api.popin(name)`; `FATAL.get(id)` returns a registered script so a game can wrap one. A boss death script's `s.call` now shows its banner, and the announcer says a script's call in place of FATALITY.
+- Music: a tune's `follow: true` keeps its chords in step with the melody instead of the drum bars, so the harmony stays right after the drum-only sections. Write such a tune in whole bars starting on a downbeat, with any pickup at the end of the last bar.
+
 ## 1.10.0 (2026-11-30)
 
 Options for POTUS Kombat. Every one is off unless a game uses it, so other games play exactly as before.
