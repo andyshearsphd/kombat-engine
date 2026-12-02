@@ -48,6 +48,7 @@
     comboDamage: { from: 3, scale: 0.85, cap: 30, healCap: 6 },  // hits after the 3rd of a combo shrink; one combo takes at most cap
     juggleCap: 3,             // launches per trip through the air before the opponent can't be hit until they land (0 = off)
     wallPush: true,           // hitting someone pinned at the edge pushes the attacker back instead
+    spacing: 1.0,             // 1.11: how close two standing bodies can get, as a share of their widths (0.78 = the old rule)
     cpuWallEscape: true,      // a cornered CPU tries harder to get out
     // sound
     calls: null,              // announcer wording: { fight, round, finish, fatality, flawless, wins, next, mirror, endurance }
@@ -1121,7 +1122,9 @@
     if (bd < 0) return best;
     // point blank: when the bodies are jammed together the fist is already past the target
     const ahead = (o.x - f.x) * f.face, reach = (sp[0] - f.x) * f.face + halfW(o);
-    if (ahead > -4 && ahead < reach && sp[1] > o.y - hurtH(o) - 6 && sp[1] < o.y + 4) return [(f.x + o.x) / 2 + f.face * 4, sp[1]];
+    // 1.11: and when they're jammed right on top of each other, a short strike connects whichever side they're on
+    const jam = G.spacing >= 0.9 && Math.abs(o.x - f.x) < (halfW(f) + halfW(o)) * 0.75;
+    if ((ahead > -4 || jam) && ahead < reach && sp[1] > o.y - hurtH(o) - 6 && sp[1] < o.y + 4) return [(f.x + o.x) / 2 + f.face * 4, sp[1]];
     return null;
   }
   function tryHit(f, o, m) {
@@ -1381,17 +1384,27 @@
       pd: f.state === 'script' ? f.st2.pd : !!(f.state === 'attack' && f.move && f.move.kind === 'playdead' && f.mt < f.move.t[0])
     });
   }
+  // 1.11: bodies keep a firm distance (GAME.spacing, as a share of the two body widths; 0.78 was the old,
+  // looser rule). Someone in the air only passes over if they're really above the other one's head, and a push
+  // that would shove one fighter through the edge of the screen goes to the other one instead.
   function separate() {
     if (!p1 || !p2) return;
     const a = p1, b = p2;
     const both = ['script', 'held'];
     if (both.includes(a.state) || both.includes(b.state) || a.hidden || b.hidden || [a, b].some(f => f.state === 'attack' && f.move && (f.move.kind === 'wallrun' || f.move.kind === 'phase'))) return;
-    const ha = a.y < FLOOR - 40 || b.y < FLOOR - 40;
-    const minD = (halfW(a) + halfW(b)) * 0.78;
+    if (a.state === 'down' || b.state === 'down' || a.dead || b.dead) return;
+    const hi = a.y < b.y ? a : b, lo = hi === a ? b : a;
+    const over = G.spacing < 0.9 ? (a.y < FLOOR - 40 || b.y < FLOOR - 40) : hi.y < lo.y - hurtH(lo) * 0.72;
+    const minD = (halfW(a) + halfW(b)) * G.spacing;
     const dx = b.x - a.x;
-    if (!ha && Math.abs(dx) < minD) {
-      const push = (minD - Math.abs(dx)) / 2, s = dx >= 0 ? 1 : -1;
-      a.x -= push * s; b.x += push * s;
+    if (!over && Math.abs(dx) < minD) {
+      const s = dx >= 0 ? 1 : -1, need = minD - Math.abs(dx), [lo2, hi2] = limits();
+      let pa = need / 2, pb = need / 2;
+      // whoever is against the edge can't move; the other one takes the whole push
+      const roomA = s > 0 ? a.x - lo2 : hi2 - a.x, roomB = s > 0 ? hi2 - b.x : b.x - lo2;
+      if (roomA < pa) { pb += pa - Math.max(0, roomA); pa = Math.max(0, roomA); }
+      if (roomB < pb) { pa += pb - Math.max(0, roomB); pb = Math.max(0, roomB); }
+      a.x -= pa * s; b.x += pb * s;
     }
   }
   const ZMIN = 0.74;
