@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.1 (2026-12-03)
+
+- Fix: a leap special (Taft's slam) relaunched after landing, so the quake fired and then the fighter hopped again. One leap per move now; the same fix covers 'rise'.
+- Quake landings hit harder and wider: bigger shake, dust either side, 10 damage and a trip to anyone on the ground within 140.
+- Fix: a fighter stunned in midair (blinded by a raccoon) stayed hanging in the air until hit. Hit stun now falls to the floor.
+- Overhand throws: a projectile with `overhand: true` is thrown cocked back and over the top (`MV.overhand`, poses `over0`, `over1`).
+- `STAGES.fore(g, id, t, info)`: an optional stage layer drawn in screen space over the fighters (a crowd in the foreground). `info` has `cam`, `W`, `H`, `hype`, `phase`.
+
 ## 1.12.0 (2026-12-02)
 
 - `yieldTo: { winnerId: 'script' }` on a fighter: any fatality that winner lands on them plays that script instead. FINISH HIM still waits for an input; only the result changes. Off unless a fighter uses it.

@@ -133,6 +133,9 @@
     parry: P({ hy: 6, lean: 0.25, head: 0.0, aF: [1.6, 0.35], aB: [1.4, 0.6], fF: [16, 0], fB: [-15, 0] }),
     loom: P({ hy: 2, lean: 0.95, head: 0.5, aF: [1.45, 0.6], aB: [1.35, 0.7], fF: [20, 0], fB: [-16, 0] }),
     liftUp: P({ hy: 4, lean: -0.15, head: -0.25, aF: [2.6, 0.6], aB: [2.5, 0.7], fF: [13, 0], fB: [-13, 0] }),
+    // 1.12.1: an overhand throw (a football, a fastball): cocked back behind the head, then over the top
+    over0: P({ hy: 4, lean: -0.3, head: -0.1, aF: [3.6, 1.9], aB: [1.5, 0.2], fF: [16, 0], fB: [-14, 0] }),
+    over1: P({ hy: 6, lean: 0.35, head: 0.15, aF: [1.85, 0.1], aB: [0.4, 0.5], fF: [18, 0], fB: [-12, 0] }),
     pointUp: P({ hy: 4, lean: -0.15, head: -0.45, aF: [2.75, 0.08], aB: [0.35, 0.4], fF: [14, 0], fB: [-14, 0] }),
     heldUp: t => P({ hy: 2, lean: -0.2 + Math.sin(t * 30) * 0.12, head: -0.5 + Math.sin(t * 34) * 0.3, aF: [0.5, 0.6], aB: [0.3, 0.7], fF: [6, -6], fB: [-6, -8] }),
   });
@@ -165,6 +168,7 @@
     mkick: { air: 1, t: [0.0, 0.9, 0], dmg: 13, limb: 'toeF', rad: 9, fx: 'launch', vy: -620, vx: 230, spin: 1, snd: 'big', pose: PS.flykick },
     proj: { t: [0.2, 0.02, 0.24], spawn: 1, keys: K([0, STANCE], [0.13, PS.proj0], [0.2, PS.proj1], [0.36, PS.proj1], [0.46, STANCE]) },
     // 1.10: a projectile with point: true is called down by pointing at the sky instead of thrown
+    overhand: { t: [0.3, 0.02, 0.3], spawn: 1, keys: K([0, STANCE], [0.22, PS.over0], [0.3, PS.over1], [0.44, PS.over1], [0.6, STANCE]) },
     point: { t: [0.24, 0.02, 0.5], spawn: 1, keys: K([0, STANCE], [0.16, PS.pointUp], [0.7, PS.pointUp], [0.78, STANCE]) },
   };
   const SP2 = {
@@ -286,13 +290,13 @@
     SFX.select();
   }
   function startMove(f, mv) {
-    f.state = 'attack'; f.move = mv; f.mt = 0; f.hitDone = false; f.claws = 0; f.snapPose = true;
+    f.state = 'attack'; f.move = mv; f.mt = 0; f.hitDone = false; f.claws = 0; f.snapPose = true; f.leapt = false; f.leapDone = false;   // 1.12.1: one leap per move
     if (!mv.spawn && !mv.grab) SFX.whoosh();
   }
   // any special slot: 'proj' throws the slot's projectile, every other kind is a move from SP2
   function startSpecial(f, sp) {
     f.curSp = sp;
-    if (sp.kind === 'proj') { const C = sp.proj && G.projectiles[sp.proj.kind]; startMove(f, C && C.point ? MV.point : MV.proj); return; }
+    if (sp.kind === 'proj') { const C = sp.proj && G.projectiles[sp.proj.kind]; startMove(f, C && C.point ? MV.point : C && C.overhand ? MV.overhand : MV.proj); return; }
     const kind = sp.kind, mv = Object.assign({ kind, name: sp.name }, SP2[kind] || SP2.rush, sp.mod || {});
     startMove(f, mv);
     if (kind === 'cloud') SFX.splat();
@@ -867,7 +871,8 @@
         }
         break;
       }
-      case 'hit': f.vx *= 1 - dt * 8; if (f.blind > 0) f.vx += Math.sin(f.t * 3) * 6; if (f.st >= (f.daze ? 1.1 : f.stunT || 0.26)) { f.state = 'idle'; f.daze = false; f.blind = 0; } break;
+      case 'hit': f.vx *= 1 - dt * 8; if (f.blind > 0) f.vx += Math.sin(f.t * 3) * 6;
+        if (f.y < FLOOR) { f.vy = (f.vy || 0) + GRAV * dt; f.y = Math.min(FLOOR, f.y + f.vy * dt); if (f.y >= FLOOR) { f.vy = 0; SFX.land(); } }   // 1.12.1: stunned in midair (a raccoon to the face) drops to the floor if (f.st >= (f.daze ? 1.1 : f.stunT || 0.26)) { f.state = 'idle'; f.daze = false; f.blind = 0; } break;
       case 'down': f.vx *= 1 - dt * (f.skid > 0 ? 2.5 : 6); if (f.skid > 0) { f.skid -= dt; if (Math.random() < 0.6) FX.dust(f.x, FLOOR, 1);
         if (Math.random() < 0.3) FX.blood(f.x, FLOOR - 3, 1, 0, 0.3); } if (f.dead && !f.finishing) break; if (f.st > (f.finishing ? 0.9 : 0.7)) { f.state = 'getup'; f.st = 0; } break;
       case 'getup': if (f.st > 0.35) { f.state = 'idle'; f.stomped = false; f.wokeT = game.time; } break;
@@ -954,7 +959,7 @@
       return;
     }
     if (k === 'rise') {
-      if (!f.leapt && f.mt >= su) { f.leapt = true; m.airborne = true; f.vy = -(m.rv || 640); f.vx = f.face * (m.rx || 70); SFX.whoosh(); }
+      if (!f.leapt && !f.leapDone && f.mt >= su) { f.leapt = true; f.leapDone = true; m.airborne = true; f.vy = -(m.rv || 640); f.vx = f.face * (m.rx || 70); SFX.whoosh(); }
       if (f.leapt) {
         f.vy += GRAV * dt; f.x += f.vx * dt; f.y += f.vy * dt;
         if (m.fire) { const h = R.jointWorld(f, f.pose, 'handFx'); FX.fire(h[0], h[1], 2, 0.8); }
@@ -1043,13 +1048,13 @@
       f.x += f.vx * dt;
     }
     if (k === 'leap') {
-      if (!m.airborne && f.mt >= su && !f.leapt) { f.leapt = true; m.airborne = true; f.vy = -480; f.vx = clamp((o.x - f.x) / 0.62, -280, 280); }
+      if (!f.leapDone && f.mt >= su && !f.leapt) { f.leapt = true; f.leapDone = true; m.airborne = true; f.vy = -480; f.vx = clamp((o.x - f.x) / 0.62, -280, 280); }
       if (f.leapt && f.y < FLOOR + 1) {
         f.vy += GRAV * dt; f.x += f.vx * dt; f.y += f.vy * dt;
         if (f.def.fireTrail) FX.fire(f.x, f.y - 40, 1, 0.6);
         if (f.y >= FLOOR && f.vy > 0) {
           f.y = FLOOR; m.airborne = false; f.leapt = false; f.vx = 0; SFX.land(); FX.dust(f.x, FLOOR, 12);
-          if (m.quake) { game.shake = 7; SFX.thud(); if (!f.hitDone && grounded(o) && Math.abs(o.x - f.x) < 110 && !invuln(o) && o.state !== 'block') { f.hitDone = true; applyHit(f, o, { dmg: 8, fx: 'trip', snd: 'thud' }, false, o.x, FLOOR - 10); } }
+          if (m.quake) { game.shake = 12; SFX.thud(); SFX.big(); FX.dust(f.x - 60, FLOOR, 14); FX.dust(f.x + 60, FLOOR, 14); FX.dust(f.x, FLOOR, 18); if (!f.hitDone && grounded(o) && Math.abs(o.x - f.x) < 140 && !invuln(o) && o.state !== 'block') { f.hitDone = true; applyHit(f, o, { dmg: 10, fx: 'trip', snd: 'thud' }, false, o.x, FLOOR - 10); } }
           f.mt = su + ac; // go to recovery
         }
       }
@@ -1676,6 +1681,9 @@
     for (const p of projs) drawProj(g, p);
     FX.drawProps(g, 'front');
     FX.drawParts(g);
+    g.restore(); g.save();
+    if (STAGES.fore) STAGES.fore(g, stage.id, game.time, { cam, W, H, hype: game.phase === 'fatality' || game.phase === 'fatalend' ? 1 : game.hype || 0, phase: game.phase });
+    g.translate(0, FLOOR * (1 - zoom) + camDY); g.scale(zoom, zoom); g.translate(-cam, 0);
     for (const b of game.bubbles) { const a = Math.min(1, (b.life - b.t) * 3); g.globalAlpha = a; TXT.draw(g, b.str, b.x, b.y - b.t * 8, { size: b.size, align: 'center', fill: b.fill || 'white' }); g.globalAlpha = 1; }
     g.restore();
   }
