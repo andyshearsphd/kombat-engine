@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0 (2026-12-02)
+
+- `yieldTo: { winnerId: 'script' }` on a fighter: any fatality that winner lands on them plays that script instead. FINISH HIM still waits for an input; only the result changes. Off unless a fighter uses it.
+
 ## 1.11.0 (2026-12-02)
 
 Options for POTUS Kombat. Every one is off unless a game uses it, so other games play exactly as before.

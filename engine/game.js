@@ -428,6 +428,9 @@
   }
   function startFatality(a, v, id) {
     game.phase = 'fatality'; game.pt = 0;
+    // 1.12: yieldTo: { winnerId: 'script' }: any fatality that winner lands on this fighter plays that script instead
+    const yld = v.def.yieldTo && v.def.yieldTo[a.def.id];
+    if (yld) id = yld;
     const vf = vsFatal(a, v);
     if (a === p1 && !game.demo && vf && vf.id === id && !found.has(id)) { found.add(id); store.set('secrets', [...found]); }
     a.state = 'script'; v.state = 'script'; a.move = null; v.move = null; v.finishing = false;

@@ -29,7 +29,7 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | Game | Repo | Engine version |
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.9.5 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.11.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.12.0 |
 
 ## Controls
 
@@ -143,7 +143,8 @@ Optional fields the engine reads from a fighter:
 | `portrait: [x, y, scale]` | Head placement in select-screen portraits |
 | `stats: { speed, power, weight, armor, frail }` | Walk and jump speed, damage dealt, how far hits knock them, and damage taken (`armor` and `frail` multiply it). Any `armor` value also lets them shrug off stun hits without flinching |
 | `tune: n` | With `GAME.tunes`, which tune plays when this fighter is the opponent (by index) |
-| `deathBy: { id: 'script' }` | When the fighter with that id wins, this script plays instead of FINISH HIM (Lee surrendering to Grant) |
+| `deathBy: { id: 'script' }` | When the fighter with that id wins, this script plays automatically instead of FINISH HIM |
+| `yieldTo: { id: 'script' }` | FINISH HIM as usual, but any fatality the fighter with that id lands plays this script instead (Lee surrendering to Grant) |
 
 Opponents for single match only (a practice dummy) go in `KIT.roster(FIGHTERS, BOSSES, { extras: [...] })`; they are never playable or on the ladder.
 
