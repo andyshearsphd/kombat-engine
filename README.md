@@ -10,6 +10,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 **1.11.0** adds options for POTUS Kombat, all off unless a game uses them: firmer body spacing with point-blank hits (`spacing`), secret matchup-only fatalities (`vsFatals`), pop-in cameos for game events (`popins`), fighters who change sides mid-fight (`turn`), a difficulty setting (`difficulty`), a title-screen demo fight (`demo`), a fatality camera zoom (`api.zoom`), and tunes whose chords follow the melody (`follow`). See CHANGELOG.md.
 
+**1.12** adds `yieldTo` (any fatality from a named rival plays a set scene), overhand throws, a foreground stage layer (`STAGES.fore`), fighter-anchored move words (`wordsAtFighter`) and full-health flawless wins (`flawlessFull`), plus fixes for leap specials and midair stuns. See CHANGELOG.md.
+
 **1.9.5** centres the ABOUT page's block of text on the page.
 
 **1.9.4** lets the ABOUT page indent a bullet under another: start the line with two spaces, `  • `.
@@ -29,7 +31,7 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | Game | Repo | Engine version |
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.9.5 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.12.1 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.12.2 |
 
 ## Controls
 
@@ -239,6 +241,8 @@ window.GAME = {
   wallPush: true,                          // the default
   cpuWallEscape: true,                     // the default
   spacing: 0.78,                           // the default; 1.11: 1.0 = firm spacing and point-blank hits
+  wordsAtFighter: false,                   // 1.12.2: move words over the fighter's head instead of their half of the screen
+  flawlessFull: false,                     // 1.12.2: a win at full health is flawless even after health was won back
   vsFatalChance: 0.8, closeWin: 15, cpuSkipFatal: 0, cpuFumble: 0,   // 1.11 defaults
 
   // sound

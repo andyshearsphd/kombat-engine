@@ -49,6 +49,8 @@
     comboDamage: { from: 3, scale: 0.85, cap: 30, healCap: 6 },  // hits after the 3rd of a combo shrink; one combo takes at most cap
     juggleCap: 3,             // launches per trip through the air before the opponent can't be hit until they land (0 = off)
     wallPush: true,           // hitting someone pinned at the edge pushes the attacker back instead
+    wordsAtFighter: false,    // 1.12.2: special-move words over the fighter's head instead of on their half of the screen
+    flawlessFull: false,      // 1.12.2: a win at full health counts as flawless, even if health was lost and won back
     spacing: 0.78,            // 1.11: how close two standing bodies can get, as a share of their widths; 1.0 = firm spacing plus point-blank hits
     cpuWallEscape: true,      // a cornered CPU tries harder to get out
     // sound
@@ -217,6 +219,13 @@
   // chair fighters sit: their hip rides at seat height, so they stand shorter and wider
   const seatH = d => d.shin + d.footH * 0.9 + 2 * d.k;
   function hurtH(f) { return (f.def.chair ? seatH(f.d) : (f.d.thigh + f.d.shin) * 0.96) + f.d.torso + f.d.neck + 16 * f.d.k; }
+  // 1.12.2: where a move's word goes. Off: each fighter's half of the screen. wordsAtFighter: just over that fighter's head
+  function isFlawless(f) { return f.dmgTaken <= 0 || (G.flawlessFull && f.hp >= 99.5); }
+  function wordAt(f) {
+    if (!G.wordsAtFighter) return { y: 96, x: f === p1 ? W * 0.27 : W * 0.73 };
+    const wy = f.y - hurtH(f) * 1.25, sy = FLOOR * (1 - zoom) + camDY + wy * zoom;
+    return { x: clamp((f.x - cam) * zoom, 60, W - 60), y: clamp(sy, 54, H - 60) };
+  }
   function halfW(f) { return Math.max(f.d.belly, f.d.back, f.d.hipW, f.def.chair ? f.d.thigh * 0.7 : 0) * 0.85; }
   // a seated version of any pose: the legs stay bent at the seat, the upper body still moves
   function chairPose(f, p) {
@@ -416,7 +425,7 @@
     winText(a);
   }
   function winText(a) {
-    const flawless = a.dmgTaken <= 0;
+    const flawless = isFlawless(a);
     after(0.7, () => { banner(a.def.name + ' ' + CALL.wins, { size: 24, fill: 'gold', life: 3.0, y: 40, hold: 0.8, dock: { y: 34, size: 15 } }); say(spokenName(a.def) + ' ' + spoken(CALL.wins)); });
     if (flawless) after(2.0, () => { banner(CALL.flawless, { size: 12, fill: 'fire', y: 52, life: 2.2 }); say(spoken(CALL.flawless)); });
   }
@@ -1102,12 +1111,12 @@
         o.x = near; o.y = FLOOR; o.ro.scale = lerp(1, 0.84, ease(t / 0.6));
         if (Math.random() < 0.3) FX.puff(lerp(f.x, o.x, 0.5), FLOOR - hurtH(f) * 0.85, 'rgba(255,255,255,0.4)', 1, 1);
         if (t >= 0.85) end(() => { damage(o, dmg * 0.6, f); if (m.silence) o.silenceT = m.silence; o.state = 'hit'; o.st = 0; o.daze = true; o.vx = f.face * 40;
-          o.snapPose = true; SFX.squeak(); banner(m.word || 'STUNNED', { size: 12, fill: 'gold', life: 1.1, y: 96, x: o === p1 ? W * 0.27 : W * 0.73 }); });
+          o.snapPose = true; SFX.squeak(); banner(m.word || 'STUNNED', { size: 12, fill: 'gold', life: 1.1, ...wordAt(o) }); });
       } else {
         o.x = near; o.y = FLOOR;
         const per = dmg / 0.9 * dt; damage(o, per, f); if (f.hp > 0) f.hp = Math.min(100, f.hp + per * 0.8);
         if (Math.random() < 0.5) { const a = R.jointWorld(o, o.pose, 'chest'); FX.spark(a[0], a[1], '#ffd860', 2); }
-        if (t >= 0.9) end(() => { SFX.big(); o.state = 'hit'; o.st = 0; o.stunT = 0.4; o.vx = f.face * 160; o.snapPose = true; banner(m.word || 'DRAINED', { size: 12, fill: 'gold', life: 1.1, y: 96, x: f === p1 ? W * 0.27 : W * 0.73 }); });
+        if (t >= 0.9) end(() => { SFX.big(); o.state = 'hit'; o.st = 0; o.stunT = 0.4; o.vx = f.face * 160; o.snapPose = true; banner(m.word || 'DRAINED', { size: 12, fill: 'gold', life: 1.1, ...wordAt(f) }); });
       }
       return;
     }
@@ -1143,7 +1152,7 @@
       // the parry eats the hit and knocks the attacker back
       if (m.air) f.airHit = true; else f.hitDone = true;
       o.parried = true; SFX.clang(); game.freeze = 0.1; FX.spark((f.x + o.x) / 2, o.y - hurtH(o) * 0.6, '#ffe8a0', 16);
-      banner(o.move.word || 'COUNTERED', { size: 13, fill: 'gold', life: 1.1, y: 96, x: o === p1 ? W * 0.27 : W * 0.73 });
+      banner(o.move.word || 'COUNTERED', { size: 13, fill: 'gold', life: 1.1, ...wordAt(o) });
       if (f.state === 'attack') { f.state = 'idle'; f.move = null; }
       applyHit(o, f, PARRY_HIT, false, f.x, f.y - hurtH(f) * 0.6);
       return;
@@ -1248,12 +1257,12 @@
         if (p.blind) mv.fx = 'blind';
         if (p.slow) { mv.fx = 'slow'; mv.slowT = p.C && p.C.slowT; }
         if (p.C) { if (p.C.fx) mv.fx = p.C.fx; if (p.C.launch) { mv.vx = p.C.launch[0]; mv.vy = p.C.launch[1]; } if (p.C.hitSfx && SFX[p.C.hitSfx]) SFX[p.C.hitSfx]();
-          if (p.C.word) banner(p.C.word, { size: 14, fill: p.C.wordFill || 'gold', life: 1.1, y: 96, x: v === p1 ? W * 0.27 : W * 0.73 });
+          if (p.C.word) banner(p.C.word, { size: 14, fill: p.C.wordFill || 'gold', life: 1.1, ...wordAt(G.wordsAtFighter && p.o ? p.o : v) });   // over the thrower when anchored
           if (p.C.burstGibs) FX.burst(p.x, p.y, 3, p.C.burstGibs); }
         if (p.kind === 'log') { mv.fx = 'knock'; mv.vx = 220; mv.vy = -320; SFX.thud(); }
         if (p.kind === 'shimmer') { game.flash = 0.08; SFX.ding(); }
         if (p.kind === 'book') { SFX.thud(); FX.burst(p.x, p.y, 2, ['tooth']); }
-        if (p.kind === 'notice') banner('EVICTED', { size: 16, fill: 'blood', life: 1.1, y: 96, x: v === p1 ? W * 0.27 : W * 0.73 });
+        if (p.kind === 'notice') banner('EVICTED', { size: 16, fill: 'blood', life: 1.1, ...wordAt(v) });
         applyHit(p.o, v, mv, blocked, p.x, p.y, p);
         if (p.C && p.C.boom && !p.boomed) { p.boomed = true; boom(p.x, Math.min(p.y, FLOOR - 4), p.C); }
         if (p.kind === 'can') { FX.burst(p.x, p.y, 4, ['chunk', 'bone', 'poop']); SFX.clang(); }
@@ -1546,7 +1555,7 @@
     if (game.loser.bossDie) { winText(w); setWin(w); if (call) after(1.3, () => { banner(call, { size: 32, fill: 'blood', life: 3.6, y: 56, drip: 1, blood: 1, hold: 1.1, dock: { y: 50, size: 19 } }); say(spoken(call).replace(/"/g, '')); }); return; }
     setWin(w); w.scriptPose = null;
     // the announcer calls the winner, then FATALITY, then FLAWLESS VICTORY if the winner took no damage
-    const flawless = w.dmgTaken <= 0;
+    const flawless = isFlawless(w);
     banner(w.def.name + ' ' + CALL.wins, { size: 24, fill: 'gold', life: 4.8, y: 40, hold: 0.8, dock: { y: 30, size: 15 } });
     after(1.3, () => banner(call || CALL.fatality, { size: 32, fill: 'blood', life: 3.6, y: 56, drip: 1, blood: 1, hold: 1.1, dock: { y: 50, size: 19 } }));
     if (flawless) after(2.7, () => banner(CALL.flawless, { size: 12, fill: 'fire', y: 74, life: 2.4 }));
@@ -1832,7 +1841,10 @@
     uiButton('SINGLE MATCH', W / 2 - 152, 196, 144, 28, go('single'), 'gold', 15);
     uiButton('ARCADE LADDER', W / 2 + 8, 196, 144, 28, go('ladder'), 'fire', 15);
     // 1.11: the difficulty, saved between visits
-    if (G.difficulty) uiButton(DIFF[diff].name, W - 70, H - 25, 66, 21, () => { diff = (diff + 1) % DIFF.length; store.set('difficulty', diff); SFX.blip(); titleT = 0; }, 'gold', 11);
+    // the difficulty button: labeled, bigger, with a soft pulse so it reads as something to tap
+    if (G.difficulty) { const pu = 0.5 + 0.5 * Math.sin(titleT * 4); ctx.fillStyle = `rgba(255,220,90,${0.18 + pu * 0.22})`; ctx.fillRect(W - 152, 6, 148, 36);
+      TXT.draw(ctx, 'DIFFICULTY', W - 78, 44, { size: 9, align: 'center', fill: 'gold' }); }
+    if (G.difficulty) uiButton('< ' + DIFF[diff].name + ' >', W - 148, 9, 140, 30, () => { diff = (diff + 1) % DIFF.length; store.set('difficulty', diff); SFX.blip(); titleT = 0; }, 'gold', 15);
     // 1.11: left alone on the title screen, the game plays a CPU vs CPU demo fight
     titleT += 1 / 60;
     if (G.demo && titleT > G.demo) startDemo();

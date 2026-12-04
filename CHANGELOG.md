@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.2 (2026-12-03)
+
+- `wordsAtFighter` (default false): move words (projectile words, stuns, drains, counters) show over the fighter's head instead of on their half of the screen; a projectile's word goes over the thrower.
+- `flawlessFull` (default false): a win at full health counts as flawless even if health was lost and won back.
+- The difficulty button on the title screen is bigger, labeled DIFFICULTY, sits in the top right, and pulses.
+
 ## 1.12.1 (2026-12-03)
 
 - Fix: a leap special (Taft's slam) relaunched after landing, so the quake fired and then the fighter hopped again. One leap per move now; the same fix covers 'rise'.
