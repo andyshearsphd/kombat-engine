@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.6 (2026-12-03)
+
+- `about.link = { label, url }`: an optional button at the bottom of the ABOUT page that opens a link.
+
 ## 1.12.5 (2026-12-03)
 
 - `gongVol` (default 1): scales the gong heard on fighter select, the ladder and fight starts.

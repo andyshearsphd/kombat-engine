@@ -1884,6 +1884,8 @@
     const bw = Math.max(...L.ops.map(o => o.x + (o.w || 0))), bx = (W - bw) / 2, by = top + Math.max(0, (maxH - (L.h - L.size * 0.35)) / 2);
     for (const o of L.ops) TXT.draw(g, o.s, bx + o.x, by + o.y, { size: L.size, fill: o.em ? 'gold' : 'white', italic: false });
     uiButton('BACK', 4, H - 25, 52, 21, () => { screen = 'title'; }, 'gold', 11);
+    // 1.12.6: GAME.about.link = { label, url }: a button at the bottom that opens the link in a new tab
+    if (A.link) { const lw = Math.max(120, TXT.width(g, A.link.label, 11) + 24); uiButton(A.link.label, (W - lw) / 2, H - 25, lw, 21, () => { SFX.blip(); window.open(A.link.url, '_blank', 'noopener'); }, 'fire', 11); }
     grit();
   }
   // portraits are kept as small pictures: the highlighted one is repainted every frame, the rest every third
