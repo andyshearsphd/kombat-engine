@@ -49,6 +49,7 @@
     comboDamage: { from: 3, scale: 0.85, cap: 30, healCap: 6 },  // hits after the 3rd of a combo shrink; one combo takes at most cap
     juggleCap: 3,             // launches per trip through the air before the opponent can't be hit until they land (0 = off)
     wallPush: true,           // hitting someone pinned at the edge pushes the attacker back instead
+    ladderScale: 1, ladderShift: 0, ladderTitle: '',   // 1.12.3: the ladder tower's size, its shift leftward, and a title for the opening scan
     wordsAtFighter: false,    // 1.12.2: special-move words over the fighter's head instead of on their half of the screen
     flawlessFull: false,      // 1.12.2: a win at full health counts as flawless, even if health was lost and won back
     spacing: 0.78,            // 1.11: how close two standing bodies can get, as a share of their widths; 1.0 = firm spacing plus point-blank hits
@@ -2079,7 +2080,9 @@
     const g = ctx, t = game.time, pt = (performance.now() - ladder.t0) / 1000, n = ladder.opps.length, r = ladder.rung;
     // the tower: one big step per opponent, the final boss on top. The first time it is shown the
     // camera scans it top to bottom; after each win your marker climbs one step.
-    const SH = 54, TW = 118, tx = W - TW - 8, top = 8, bot = H - 8;
+    // 1.12.3: ladderScale (bigger tower) and ladderShift (px leftward) for the tower; defaults keep the old layout
+    const SC = G.ladderScale || 1, SHIFT = G.ladderShift || 0;
+    const SH = 54, TW = 118, tx = (W - SHIFT) / SC - TW - 8, top = 8 / SC, bot = (H - 8) / SC;
     const SCAN = 3.6, scanning = !ladder.scanned && r === 0;
     const topCam = n - (bot - top) / SH + 0.2, rest = Math.min(r - 0.4, topCam);
     let camI = rest, mk = r;
@@ -2092,7 +2095,7 @@
       camI = lerp(Math.min(r - 1.4, topCam), rest, u); mk = lerp(r - 1, r, u);
     }
     const sy = i => bot - SH - (i - camI) * SH;
-    g.save(); g.beginPath(); g.rect(tx - 22, top, TW + 30, bot - top); g.clip();
+    g.save(); g.scale(SC, SC); g.beginPath(); g.rect(tx - 22, top, TW + 30, bot - top); g.clip();
     g.fillStyle = '#0a0406'; g.fillRect(tx - 4, top, TW + 8, bot - top);
     for (let i = -1; i < n; i++) {
       const y = sy(i); if (y > bot || y + SH < top) continue;
@@ -2119,10 +2122,11 @@
     }
     const fade = g.createLinearGradient(0, top, 0, top + 18); fade.addColorStop(0, 'rgba(0,0,0,0.9)'); fade.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = fade; g.fillRect(tx - 22, top, TW + 30, 18);
     g.restore();
-    const cx = Math.round((tx - 20) / 2);
+    const cx = Math.round((tx * SC - 20 * SC) / 2);
     if (scanning && pt < SCAN - 0.4) {
-      TXT.draw(g, 'YOUR DESTINY', cx, 70, { size: 28, align: 'center', fill: 'gold' });
-      TXT.draw(g, n + ' FIGHTS' + (G.ladderGoal ? ' TO ' + G.ladderGoal : ''), cx, 112, { size: 12, align: 'center', fill: 'white', italic: false });
+      if (G.ladderTitle) { const tl = G.ladderTitle.split('\n'); tl.forEach((l, i) => TXT.draw(g, l, cx, 58 + i * 30, { size: 24, align: 'center', fill: 'gold' })); }
+      else TXT.draw(g, 'YOUR DESTINY', cx, 70, { size: 28, align: 'center', fill: 'gold' });
+      TXT.draw(g, n + ' FIGHTS' + (G.ladderGoal ? ' TO ' + G.ladderGoal : ''), cx, G.ladderTitle ? 58 + G.ladderTitle.split('\n').length * 30 + 10 : 112, { size: 12, align: 'center', fill: 'white', italic: false });
       ui.push({ x: 0, y: 0, w: W, h: H, fn: () => { ladder.scanned = true; ladder.t0 = performance.now() - SCAN * 1000; } });
       ladderBack(); grit(); return;
     }
@@ -2136,7 +2140,7 @@
     TXT.draw(g, 'VS', cx, 110, { size: 30, align: 'center', fill: 'fire' });
     TXT.draw(g, 'BATTLE ' + (r + 1) + ' OF ' + n, cx, 30, { size: 14, align: 'center', fill: 'white' });
     TXT.draw(g, STAGES.name(ladder.stages[r]), cx, 48, { size: 11, align: 'center', fill: 'purple' });
-    if (op.boss) bio(g, op.bio, cx, 199, tx - 30, 2);
+    if (op.boss) bio(g, op.bio, cx, 199, tx * SC - 30, 2);
     if (Math.sin(t * 5) > -0.3) TXT.draw(g, 'TAP TO FIGHT', cx, op.boss ? 222 : 218, { size: 13, align: 'center', fill: 'white' });
     ui.push({ x: 0, y: 0, w: W, h: H, fn: () => { SFX.gong(); startMatch(); } });
     ladderBack(); grit();

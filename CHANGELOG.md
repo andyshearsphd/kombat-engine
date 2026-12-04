@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.3 (2026-12-03)
+
+- Ladder screen options: `ladderScale` (tower size), `ladderShift` (pixels leftward) and `ladderTitle` (the opening-scan title in place of YOUR DESTINY; `\n` breaks lines). Defaults keep the old layout.
+- The DIFFICULTY label sits clear above its button.
+
 ## 1.12.2 (2026-12-03)
 
 - `wordsAtFighter` (default false): move words (projectile words, stuns, drains, counters) show over the fighter's head instead of on their half of the screen; a projectile's word goes over the thrower.
