@@ -1841,10 +1841,9 @@
     uiButton('SINGLE MATCH', W / 2 - 152, 196, 144, 28, go('single'), 'gold', 15);
     uiButton('ARCADE LADDER', W / 2 + 8, 196, 144, 28, go('ladder'), 'fire', 15);
     // 1.11: the difficulty, saved between visits
-    // the difficulty button: labeled, bigger, with a soft pulse so it reads as something to tap
-    if (G.difficulty) { const pu = 0.5 + 0.5 * Math.sin(titleT * 4); ctx.fillStyle = `rgba(255,220,90,${0.18 + pu * 0.22})`; ctx.fillRect(W - 152, 6, 148, 36);
-      TXT.draw(ctx, 'DIFFICULTY', W - 78, 44, { size: 9, align: 'center', fill: 'gold' }); }
-    if (G.difficulty) uiButton('< ' + DIFF[diff].name + ' >', W - 148, 9, 140, 30, () => { diff = (diff + 1) % DIFF.length; store.set('difficulty', diff); SFX.blip(); titleT = 0; }, 'gold', 15);
+    // the difficulty button, bottom right, with a small DIFFICULTY label over it
+    if (G.difficulty) { TXT.draw(ctx, 'DIFFICULTY', W - 37, H - 31, { size: 8, align: 'center', fill: 'gold' });
+      uiButton(DIFF[diff].name, W - 70, H - 25, 66, 21, () => { diff = (diff + 1) % DIFF.length; store.set('difficulty', diff); SFX.blip(); titleT = 0; }, 'gold', 11); }
     // 1.11: left alone on the title screen, the game plays a CPU vs CPU demo fight
     titleT += 1 / 60;
     if (G.demo && titleT > G.demo) startDemo();

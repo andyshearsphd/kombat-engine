@@ -4,7 +4,7 @@
 
 - `wordsAtFighter` (default false): move words (projectile words, stuns, drains, counters) show over the fighter's head instead of on their half of the screen; a projectile's word goes over the thrower.
 - `flawlessFull` (default false): a win at full health counts as flawless even if health was lost and won back.
-- The difficulty button on the title screen is bigger, labeled DIFFICULTY, sits in the top right, and pulses.
+- The difficulty button keeps its spot and size in the bottom right, with a small DIFFICULTY label over it.
 
 ## 1.12.1 (2026-12-03)
 
