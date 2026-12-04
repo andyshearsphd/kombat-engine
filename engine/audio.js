@@ -274,7 +274,8 @@ const SFX = (() => {
     train: () => { for (let i = 0; i < 10; i++) noise(0.12, 0.35, 300, 1, 'lowpass', i * 0.13); noise(1.4, 0.25, 800, 0.5, 'bandpass'); },
     fire: () => { noise(0.5, 0.3, 900, 0.5, 'bandpass', 0, 0.05, 300); tone(150, 0.4, 'sawtooth', 0.1, 100); },
     proj: () => { tone(300, 0.2, 'sawtooth', 0.15, 400); noise(0.15, 0.15, 1500, 1); },
-    gong: () => { tone(98, 2.2, 'sine', 0.5); tone(147, 1.8, 'sine', 0.2); tone(207, 1.4, 'triangle', 0.12); },
+    // 1.12.5: GAME.gongVol scales the gong (fighter select, ladder, round start); default 1
+    gong: () => { const v = (typeof GAME !== 'undefined' && GAME.gongVol != null) ? GAME.gongVol : 1; tone(98, 2.2, 'sine', 0.5 * v); tone(147, 1.8, 'sine', 0.2 * v); tone(207, 1.4, 'triangle', 0.12 * v); },
     scream: () => { tone(700, 0.7, 'sawtooth', 0.12, -450); tone(720, 0.7, 'square', 0.06, -470); },
     squeak: () => { tone(1400, 0.08, 'square', 0.12, 300); tone(1800, 0.12, 'square', 0.1, -400, 0.08); },
     slash: () => noise(0.09, 0.3, 3500, 1, 'bandpass', 0, 0.005, 1200),

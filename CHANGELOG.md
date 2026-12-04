@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.5 (2026-12-03)
+
+- `gongVol` (default 1): scales the gong heard on fighter select, the ladder and fight starts.
+
 ## 1.12.4 (2026-12-03)
 
 - `ladderKeep` (default false): BACK on the ladder screen goes to fighter select without losing the climb. Pick a fighter and the ladder is rebuilt for them, picked up at the same step; BACK from select returns to the ladder as it was.

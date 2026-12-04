@@ -31,7 +31,7 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | Game | Repo | Engine version |
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.9.5 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.12.4 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.12.5 |
 
 ## Controls
 
@@ -243,6 +243,7 @@ window.GAME = {
   spacing: 0.78,                           // the default; 1.11: 1.0 = firm spacing and point-blank hits
   wordsAtFighter: false,                   // 1.12.2: move words over the fighter's head instead of their half of the screen
   flawlessFull: false,                     // 1.12.2: a win at full health is flawless even after health was won back
+  gongVol: 1,                              // 1.12.5: gong volume (fighter select, ladder, fight start)
   ladderKeep: false,                       // 1.12.4: ladder BACK keeps your step for a newly picked fighter
   ladderScale: 1, ladderShift: 0, ladderTitle: '', // 1.12.3: ladder tower size, shift leftward, and the opening-scan title
   vsFatalChance: 0.8, closeWin: 15, cpuSkipFatal: 0, cpuFumble: 0,   // 1.11 defaults
