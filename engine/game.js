@@ -49,6 +49,7 @@
     comboDamage: { from: 3, scale: 0.85, cap: 30, healCap: 6 },  // hits after the 3rd of a combo shrink; one combo takes at most cap
     juggleCap: 3,             // launches per trip through the air before the opponent can't be hit until they land (0 = off)
     wallPush: true,           // hitting someone pinned at the edge pushes the attacker back instead
+    ladderKeep: false,        // 1.12.4: ladder BACK goes to fighter select and keeps your step for the new fighter
     ladderScale: 1, ladderShift: 0, ladderTitle: '',   // 1.12.3: the ladder tower's size, its shift leftward, and a title for the opening scan
     wordsAtFighter: false,    // 1.12.2: special-move words over the fighter's head instead of on their half of the screen
     flawlessFull: false,      // 1.12.2: a win at full health counts as flawless, even if health was lost and won back
@@ -1838,7 +1839,7 @@
       if (G.subtitle) TXT.draw(ctx, G.subtitle, W / 2, 180, { size: 10, align: 'center', fill: 'purple' });
     }
     // GAME.selectStart, optional: the fighter id the fighter screen highlights every time it opens from the title
-    const go = m => () => { mode = m; if (G.selectStart) { const k = ROSTER.FIGHTERS.findIndex(d => d.id === G.selectStart); if (k >= 0) sel.i = k; } SFX.gong(); SFX.music('menu'); screen = 'select'; say(spoken(CALL.choose || 'choose your fighter')); };
+    const go = m => () => { mode = m; ladder.keep = 0; if (G.selectStart) { const k = ROSTER.FIGHTERS.findIndex(d => d.id === G.selectStart); if (k >= 0) sel.i = k; } SFX.gong(); SFX.music('menu'); screen = 'select'; say(spoken(CALL.choose || 'choose your fighter')); };
     uiButton('SINGLE MATCH', W / 2 - 152, 196, 144, 28, go('single'), 'gold', 15);
     uiButton('ARCADE LADDER', W / 2 + 8, 196, 144, 28, go('ladder'), 'fire', 15);
     // 1.11: the difficulty, saved between visits
@@ -1967,7 +1968,7 @@
     bgDark(); ui = [];
     // single match goes on to choosing the opponent, so its button says NEXT
     pickScreen('CHOOSE YOUR FIGHTER', ROSTER.FIGHTERS, sel.i, i => { if (sel.i === i) confirmPick(); else { sel.i = i; SFX.select(); } },
-      ['MOVES', () => { screen = 'moves'; movesBack = 'select'; SFX.blip(); }], [mode === 'single' ? 'NEXT' : 'FIGHT', confirmPick], () => { screen = 'title'; SFX.blip(); });
+      ['MOVES', () => { screen = 'moves'; movesBack = 'select'; SFX.blip(); }], [mode === 'single' ? 'NEXT' : 'FIGHT', confirmPick], () => { SFX.blip(); if (ladder.keep) { ladder.keep = 0; screen = 'ladder'; ladder.t0 = null; } else screen = 'title'; });   // 1.12.4: mid-climb, BACK returns to the ladder as it was
     grit();
   }
   function wrapLines(g, str, size, maxW) {
@@ -1990,7 +1991,9 @@
   function confirmPick() {
     SFX.gong(); ladder.pick = sel.i; say(spokenName(ROSTER.FIGHTERS[sel.i]));
     if (mode === 'single') { screen = 'opp'; return; }
-    newLadder(); screen = 'ladder'; game.pt = 0; ladder.t0 = null;
+    const keep = ladder.keep; newLadder(); screen = 'ladder'; game.pt = 0; ladder.t0 = null;
+    // 1.12.4 ladderKeep: a fighter changed partway up gets their own ladder, picked up at the same step
+    if (keep) { ladder.rung = Math.min(keep, ladder.opps.length - 1); ladder.scanned = true; ladder.keep = 0; }
   }
   // ---------- single match: pick the opponent, then the arena ----------
   // 1.10: ROSTER.EXTRAS are opponents for single match only (a practice dummy), never playable or on the ladder
@@ -2146,7 +2149,8 @@
     ladderBack(); grit();
   }
   // before the first fight BACK returns to fighter select; partway up the tower it quits to the title
-  function ladderBack() { uiButton('BACK', 6, H - 26, 56, 20, () => { SFX.blip(); SFX.music('menu'); screen = ladder.rung === 0 ? 'select' : 'title'; }, 'gold', 11); }
+  // 1.12.4 ladderKeep: BACK always goes to fighter select and the climb is kept for whoever is picked next
+  function ladderBack() { uiButton('BACK', 6, H - 26, 56, 20, () => { SFX.blip(); SFX.music('menu'); if (G.ladderKeep) { ladder.keep = ladder.rung; screen = 'select'; } else screen = ladder.rung === 0 ? 'select' : 'title'; }, 'gold', 11); }
   function renderContinue() {
     elControls.classList.remove('on'); elPause.classList.remove('on');
     drawWorld(); grit(); ui = [];

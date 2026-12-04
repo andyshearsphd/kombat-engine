@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.4 (2026-12-03)
+
+- `ladderKeep` (default false): BACK on the ladder screen goes to fighter select without losing the climb. Pick a fighter and the ladder is rebuilt for them, picked up at the same step; BACK from select returns to the ladder as it was.
+
 ## 1.12.3 (2026-12-03)
 
 - Ladder screen options: `ladderScale` (tower size), `ladderShift` (pixels leftward) and `ladderTitle` (the opening-scan title in place of YOUR DESTINY; `\n` breaks lines). Defaults keep the old layout.
