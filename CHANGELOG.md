@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.0 (2026-12-04)
+
+- Swing styles: a `swing` special's `mod.style` can be `'chop'` (raised high over the shoulder, brought down in a diagonal stroke) or `'whip'` (cocked back low, lashed out straight). The strike pose holds a beat past the hit so the contact reads. Poses `chop0`, `chop1`, `whip0`, `whip1`. Without a style the swing is unchanged.
+
 ## 1.12.6 (2026-12-03)
 
 - `about.link = { label, url }`: an optional button at the bottom of the ABOUT page that opens a link.

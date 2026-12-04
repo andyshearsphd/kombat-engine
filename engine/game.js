@@ -133,6 +133,12 @@
     // weapon swing wind-up and strike, rising uppercut, parry, command grab holds
     windup: P({ hy: 6, lean: -0.25, head: -0.1, aF: [3.4, 0.9], aB: [2.9, 1.2], fF: [15, 0], fB: [-16, 0] }),
     strike: P({ hy: 10, lean: 0.55, head: 0.25, aF: [1.25, 0.1], aB: [1.05, 0.5], fF: [22, 0], fB: [-15, 0] }),
+    // 1.13: swing styles. chop: weapon raised high over the shoulder, brought down in a diagonal stroke.
+    // whip: cocked back low behind the hip, then lashed out straight and a little high.
+    chop0: P({ hy: 4, lean: -0.25, head: -0.15, aF: [3.55, 1.5], aB: [0.7, 0.5], fF: [13, 0], fB: [-15, 0] }),
+    chop1: P({ hy: 13, lean: 0.6, head: 0.3, aF: [1.05, 0.12], aB: [0.35, 0.6], fF: [22, 0], fB: [-16, 0] }),
+    whip0: P({ hy: 6, lean: -0.2, head: -0.05, aF: [-0.7, 0.5], aB: [1.0, 1.2], fF: [14, 0], fB: [-15, 0] }),
+    whip1: P({ hy: 8, lean: 0.35, head: 0.15, aF: [1.75, 0.05], aB: [0.2, 0.8], fF: [20, 0], fB: [-14, 0] }),
     riseUp: P({ hy: -6, lean: -0.2, head: -0.35, aF: [3.05, 0.05], aB: [0.5, 1.8], lF: [1.3, 2.2], lB: [0.3, 0.5] }),
     parry: P({ hy: 6, lean: 0.25, head: 0.0, aF: [1.6, 0.35], aB: [1.4, 0.6], fF: [16, 0], fB: [-15, 0] }),
     loom: P({ hy: 2, lean: 0.95, head: 0.5, aF: [1.45, 0.6], aB: [1.35, 0.7], fF: [20, 0], fB: [-16, 0] }),
@@ -1375,7 +1381,9 @@
         if (k === 'kipup') return f.mt < m.t[0] ? PS.down(f) : f.mt < m.t[0] + m.t[1] ? PS.sw1 : PS.crouch;
         if (k === 'flurry') { const n = Math.floor(f.mt / 0.045); return f.mt < m.t[0] ? STANCE : [PS.chopUp, PS.chopDn, PS.chopUp2, PS.chopDn2][n % 4]; }
         if (k === 'sneak') return f.mt < 0.46 ? PS.sneak : f.mt < 0.66 ? PS.jab2 : STANCE;
-        if (k === 'swing') return f.mt < m.t[0] ? PS.windup : f.mt < m.t[0] + m.t[1] + 0.1 ? PS.strike : STANCE;
+        // 1.13: mod.style picks the swing: 'chop' or 'whip' (default: the plain overhead swing). The strike pose holds a beat past the hit
+        if (k === 'swing') { const sty = m.style, w0 = sty === 'chop' ? PS.chop0 : sty === 'whip' ? PS.whip0 : PS.windup, w1 = sty === 'chop' ? PS.chop1 : sty === 'whip' ? PS.whip1 : PS.strike;
+          return f.mt < m.t[0] ? w0 : f.mt < m.t[0] + m.t[1] + (sty ? 0.22 : 0.1) ? w1 : STANCE; }
         if (k === 'rise') return f.mt < m.t[0] ? PS.crouch : f.leapt && f.vy < 120 ? PS.riseUp : PS.up2;
         if (k === 'parry') return f.mt < m.t[0] + m.t[1] ? PS.parry : STANCE;
         if (k === 'cgrab') return f.grabbed ? (m.hold === 'stun' ? PS.loom : m.hold === 'shake' ? PS.liftUp : m.hold === 'pull' ? PS.lift : PS.grab) : f.mt < m.t[0] + m.t[1] ? PS.grab : STANCE;
