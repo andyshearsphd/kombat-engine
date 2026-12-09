@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.15.0** draws each piece of lettering once and reuses it instead of redrawing headlines every frame, a suspect for the slowdowns a real phone showed on the arena picker and under round-end banners. It looks the same. `?txt=0` and `?txt=1` switch it off and on so the speed meter can compare.
+
 **1.14.0** is about speed and memory, with no change to how anything looks or plays: a speed meter for checking on a real phone (`?perf=1`), arenas built ahead on the ladder screen so fights start without a freeze, at most six built arenas kept, and announcer clips decoded only when needed with their trailing silence trimmed (sound memory down from about 22 to 25 MB to under 5 MB). See CHANGELOG.md.
 
 **1.11.0** adds options for POTUS Kombat, all off unless a game uses them: firmer body spacing with point-blank hits (`spacing`), secret matchup-only fatalities (`vsFatals`), pop-in cameos for game events (`popins`), fighters who change sides mid-fight (`turn`), a difficulty setting (`difficulty`), a title-screen demo fight (`demo`), a fatality camera zoom (`api.zoom`), and tunes whose chords follow the melody (`follow`). See CHANGELOG.md.
@@ -32,8 +34,8 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 
 | Game | Repo | Engine version |
 | --- | --- | --- |
-| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.14.0 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.14.0 |
+| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.15.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.15.0 |
 
 ## Controls
 
@@ -283,7 +285,7 @@ None right now.
 
 Add `?auto&p=0&o=painter&s=bridge` to the URL to jump straight into a fight (fighter index, opponent id, arena id). `window.MK` exposes the game state for automated checks.
 
-Add `?perf=1` once to show the speed meter under the round timer (frames per second, slowest frame, main-thread and digitizer time per frame, last arena build, announcer sound memory). It stays on for that device until `?perf=0`. This is the way to measure on a real phone.
+Add `?perf=1` once to show the speed meter under the round timer (frames per second, slowest frame, main-thread and digitizer time per frame, last arena build, announcer sound memory). It stays on for that device until `?perf=0`. This is the way to measure on a real phone. Since 1.15, `?txt=0` turns off the reuse of drawn lettering and `?txt=1` turns it back on (also remembered), and the meter shows `TXT ON` or `TXT OFF`.
 
 ## Credits
 

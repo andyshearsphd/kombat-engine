@@ -2283,7 +2283,7 @@
     if (now - PM.t0 >= 1000) {
       const b = STAGES.lastBuild;
       if (PM.t0) PM.line = Math.round(PM.n * 1000 / (now - PM.t0)) + ' FPS   WORST ' + Math.round(PM.worst) + 'MS   CPU ' + (PM.work / PM.n).toFixed(1) + 'MS   DIGI ' + (R.digi.ms / PM.n).toFixed(1) + 'MS' +
-        (b ? '   ARENA ' + b.ms + 'MS' : '') + '   VOICE ' + SFX.voiceMB().toFixed(1) + 'MB';
+        (b ? '   ARENA ' + b.ms + 'MS' : '') + '   VOICE ' + SFX.voiceMB().toFixed(1) + 'MB   TXT ' + (TXT.cached ? 'ON' : 'OFF');
       PM.n = 0; PM.worst = 0; PM.work = 0; R.digi.ms = 0; PM.t0 = now;
     }
     const g = ctx; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
