@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.14.0** is about speed and memory, with no change to how anything looks or plays: a speed meter for checking on a real phone (`?perf=1`), arenas built ahead on the ladder screen so fights start without a freeze, at most six built arenas kept, and announcer clips decoded only when needed with their trailing silence trimmed (sound memory down from about 22 to 25 MB to under 5 MB). See CHANGELOG.md.
+
 **1.11.0** adds options for POTUS Kombat, all off unless a game uses them: firmer body spacing with point-blank hits (`spacing`), secret matchup-only fatalities (`vsFatals`), pop-in cameos for game events (`popins`), fighters who change sides mid-fight (`turn`), a difficulty setting (`difficulty`), a title-screen demo fight (`demo`), a fatality camera zoom (`api.zoom`), and tunes whose chords follow the melody (`follow`). See CHANGELOG.md.
 
 **1.12** adds `yieldTo` (any fatality from a named rival plays a set scene), overhand throws, a foreground stage layer (`STAGES.fore`), fighter-anchored move words (`wordsAtFighter`) and full-health flawless wins (`flawlessFull`), plus fixes for leap specials and midair stuns. See CHANGELOG.md.
@@ -30,8 +32,8 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 
 | Game | Repo | Engine version |
 | --- | --- | --- |
-| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.13.0 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.13.0 |
+| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.14.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.14.0 |
 
 ## Controls
 
@@ -198,6 +200,8 @@ Fields (1.10 adds `point`: thrown by pointing at the sky; `boom: n`: an explosio
 })();
 ```
 
+The engine builds arenas itself: `STAGES.get(id)` returns a built arena (building it at once if needed), and since 1.14 the ladder screen calls `STAGES.prepare(id)` so the next one is built a slice per frame before the fight. At most six built arenas are kept.
+
 ### Fatalities: `js/fatalities.js`
 
 ```js
@@ -278,6 +282,8 @@ None right now.
 ## Testing
 
 Add `?auto&p=0&o=painter&s=bridge` to the URL to jump straight into a fight (fighter index, opponent id, arena id). `window.MK` exposes the game state for automated checks.
+
+Add `?perf=1` once to show the speed meter under the round timer (frames per second, slowest frame, main-thread and digitizer time per frame, last arena build, announcer sound memory). It stays on for that device until `?perf=0`. This is the way to measure on a real phone.
 
 ## Credits
 

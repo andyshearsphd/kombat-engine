@@ -537,6 +537,7 @@ const RIG = (() => {
       const ev = opt.every || 2;
       if (c && c.key === key && (digi.frame + (opt.phase || 0)) % ev !== 0 && digi.frame - c.frame < ev && digi.frame >= c.frame) { g.drawImage(c.cv, Math.round(x) - DAX + c.ox, Math.round(y) - DAY + c.oy); return; }
     }
+    const T0 = performance.now();
     if (!dcv) {
       dcv = document.createElement('canvas'); dcv.width = DW; dcv.height = DH; dg = dcv.getContext('2d', { willReadFrequently: true });
       DNOISE = new Int8Array(DW * DH); let s = 3; for (let i = 0; i < DNOISE.length; i++) { s = (s * 16807) % 2147483647; DNOISE[i] = ((s / 2147483647) - 0.5) * 30; }
@@ -586,8 +587,9 @@ const RIG = (() => {
       const cg = c.cv.getContext('2d'); cg.clearRect(0, 0, bw, bh); cg.drawImage(dcv, bx0, by0, bw, bh, 0, 0, bw, bh);
       c.ox = bx0; c.oy = by0; c.frame = digi.frame; c.key = (opt.tint || '') + '|' + (opt.box || '') + '|' + (opt.key || '');
     }
+    digi.ms += performance.now() - T0;   // 1.14: for the speed meter
   }
-  digi.AX = DAX; digi.AY = DAY; digi.W = DW; digi.H = DH; digi.frame = 0;
+  digi.AX = DAX; digi.AY = DAY; digi.W = DW; digi.H = DH; digi.frame = 0; digi.ms = 0;
 
   // world position of a joint (for attaching effects)
   function jointWorld(f, p, name) {

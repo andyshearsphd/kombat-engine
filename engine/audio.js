@@ -64,23 +64,56 @@ const SFX = (() => {
   // GAME.voiceClips = 'voice/' : a folder holding manifest.json (a list of phrase slugs) and one .mp3 per slug.
   // Clips play through the game's own audio, so the announcer is heard wherever the music is.
   // Lines without a clip still go to the browser's text-to-speech.
+  // 1.14: every clip is downloaded at the start (about a megabyte), but only turned into playable sound when it is
+  // needed: the common calls right away, a fighter's lines at the start of their match or the first time they are said.
+  // The silence at the end of each clip is trimmed off (the announcer's timing still counts the full clip), and at
+  // most CLIP_KEEP of the fighter clips stay decoded, so the sound memory stays small however long the session runs.
   let CLIPS = null, curClip = null, vgain = null;
-  const CB = {}, slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  function setClips(base) { CLIPS = { base, list: null, loading: false }; if (ac) loadClips(); }
+  const CB = {}, RAW = {}, DUR = {}, WAIT = {}, LRU = [], CLIP_KEEP = 16;
+  const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  // opt.names: the slugs of the fighters' spoken names; clips that start with one are fighter clips, the rest are common
+  function setClips(base, opt = {}) { CLIPS = { base, list: null, loading: false, names: opt.names || [] }; if (ac) loadClips(); }
+  const isName = k => CLIPS.names.some(n => k === n || k.startsWith(n + '-'));
   function loadClips() {
     if (!ac || !CLIPS || CLIPS.loading) return;
     CLIPS.loading = true;
     fetch(CLIPS.base + 'manifest.json').then(r => r.json()).then(list => {
       CLIPS.list = new Set(list);
-      for (const k of list) fetch(CLIPS.base + k + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((res, rej) => ac.decodeAudioData(b, res, rej))).then(buf => { CB[k] = buf; }).catch(() => {});
+      for (const k of list) fetch(CLIPS.base + k + '.mp3').then(r => r.arrayBuffer()).then(b => { RAW[k] = b; if (!isName(k) || WAIT[k]) decode(k); }).catch(() => {});
     }).catch(() => { CLIPS.list = new Set(); });
   }
+  function trim(b) {
+    let end = 0;
+    for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = d.length - 1; i > end; i--) if (Math.abs(d[i]) > 0.004) { end = i; break; } }
+    const n = Math.min(b.length, end + Math.round(b.sampleRate * 0.12));
+    if (n > b.length - b.sampleRate * 0.05) return b;
+    const t = ac.createBuffer(b.numberOfChannels, n, b.sampleRate);
+    for (let c = 0; c < b.numberOfChannels; c++) t.copyToChannel(b.getChannelData(c).subarray(0, n), c);
+    return t;
+  }
+  function useClip(k) {
+    if (!isName(k)) return;
+    const i = LRU.indexOf(k); if (i >= 0) LRU.splice(i, 1); LRU.push(k);
+    while (LRU.length > CLIP_KEEP) delete CB[LRU.shift()];
+  }
+  // turns a downloaded clip into sound; then() runs once it is ready (or straight away if it can't be)
+  function decode(k, then) {
+    if (CB[k]) { useClip(k); if (then) then(); return; }
+    if (!RAW[k] || !ac) { if (then) (WAIT[k] = WAIT[k] || []).push(then); else WAIT[k] = WAIT[k] || []; return; }
+    if (WAIT[k] && WAIT[k].busy) { if (then) WAIT[k].push(then); return; }
+    const w = WAIT[k] = (WAIT[k] || []); w.busy = true; if (then) w.push(then);
+    const done = () => { delete WAIT[k]; for (const f of w) f(); };
+    try { ac.decodeAudioData(RAW[k].slice(0), buf => { DUR[k] = buf.duration; CB[k] = trim(buf); useClip(k); done(); }, done); } catch (e) { done(); }
+  }
+  // gets the clips for these lines ready ahead of time (a fighter's name and win call at the start of a match)
+  function warm(lines) { if (CLIPS) for (const t of lines) { const k = slug(t); if (CLIPS.list ? CLIPS.list.has(k) : true) decode(k); } }
+  function voiceMB() { let n = 0; for (const k in CB) n += CB[k].length * CB[k].numberOfChannels * 4; return n / 1e6; }
   function playClip(key) {
     const b = CB[key]; if (!b || muted || !ac) return;
     if (!vgain) { vgain = ac.createGain(); vgain.gain.value = 1.5; vgain.connect(master); }
     try { if (curClip) curClip.stop(); } catch (e) {}
     const src = ac.createBufferSource(); src.buffer = b; src.connect(vgain); src.start(); curClip = src;
-    if (VO.radio) crackle(b.duration);
+    if (VO.radio) crackle(DUR[key] || b.duration);
   }
   // done: called once the line has finished, so lines can be chained with sayAll
   // lines wait their turn. A line asked for while another is still playing is queued instead of cutting it off;
@@ -104,7 +137,12 @@ const SFX = (() => {
   function sayNow(text, pitch, rate, done) {
     let called = false;
     const fin = ms => { if (done) setTimeout(() => { if (!called) { called = true; done(); } }, ms); };
-    if (CLIPS) { const key = slug(text); if (CB[key]) { playClip(key); fin(CB[key].duration * 1000 + 80); return; } if (!CLIPS.list || CLIPS.list.has(key)) { fin(0); return; } }
+    if (CLIPS) {
+      const key = slug(text), go = () => { if (CB[key]) { useClip(key); playClip(key); fin((DUR[key] || CB[key].duration) * 1000 + 80); } else fin(0); };
+      if (CB[key]) { go(); return; }
+      if (RAW[key]) { decode(key, go); return; }
+      if (!CLIPS.list || CLIPS.list.has(key)) { fin(0); return; }
+    }
     if (muted || !window.speechSynthesis) { fin(0); return; }
     try {
       speechSynthesis.cancel();
@@ -243,7 +281,7 @@ const SFX = (() => {
   }
   function stopMusic() { MU.track = null; }
   const S = {
-    unlock, setMuted, isMuted: () => muted, say, sayAll, setClips, music, stopMusic, setKey, voice: voiceCfg, setTunes,
+    unlock, setMuted, isMuted: () => muted, say, sayAll, setClips, warm, voiceMB, music, stopMusic, setKey, voice: voiceCfg, setTunes,
     whoosh: () => noise(0.12, 0.12, 900, 0.7, 'bandpass', 0, 0.02, 2400),
     punch: () => { noise(0.1, 0.45, 500, 0.8, 'lowpass'); tone(120, 0.1, 'sine', 0.4, -60); },
     kick: () => { noise(0.14, 0.5, 380, 0.8, 'lowpass'); tone(90, 0.14, 'sine', 0.45, -40); },

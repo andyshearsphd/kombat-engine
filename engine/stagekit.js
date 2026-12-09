@@ -147,30 +147,63 @@ const STAGES = (() => {
   }
   // dithered color reduction so backdrops match the digitized fighters
   const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  function digitize(c, step = 14, sat = 0.82, gain = 1) {
-    const g = c.getContext('2d'), img = g.getImageData(0, 0, c.width, c.height), d = img.data, w = c.width;
+  // 1.14: rows y0..y1 at a time, so an arena can be built a slice per frame (same result as doing it all at once)
+  function digitize(c, step = 14, sat = 0.82, gain = 1, y0 = 0, y1 = c.height) {
+    const g = c.getContext('2d'), img = g.getImageData(0, y0, c.width, y1 - y0), d = img.data, w = c.width;
     for (let i = 0, p = 0; i < d.length; i += 4, p++) {
       if (d[i + 3] < 8) continue;
-      const x = p % w, y = (p / w) | 0, n = (BAY[(y & 3) * 4 + (x & 3)] - 7.5) * step / 16 + (rand() - 0.5) * 10;
+      const x = p % w, y = ((p / w) | 0) + y0, n = (BAY[(y & 3) * 4 + (x & 3)] - 7.5) * step / 16 + (rand() - 0.5) * 10;
       let r = d[i] * gain, gg = d[i + 1] * gain, b = d[i + 2] * gain;
       const l = 0.3 * r + 0.59 * gg + 0.11 * b;
       r = l + (r - l) * sat + n; gg = l + (gg - l) * sat + n; b = l + (b - l) * sat + n;
       d[i] = Math.round(r / step) * step; d[i + 1] = Math.round(gg / step) * step; d[i + 2] = Math.round(b / step) * step;
     }
-    g.putImageData(img, 0, 0);
+    g.putImageData(img, 0, y0);
   }
 
   // ---------- registry: filled in by the game with STAGES.define() ----------
   let DEFS = {}, FALLBACK = null, liveFn = null, belowFn = null, foreFn = null;
-  const cache = {};
-  function get(id) {
-    if (!DEFS[id]) id = FALLBACK;
-    if (cache[id]) return cache[id];
+  // Built arenas are kept for reuse, at most KEEP of them (about 2.3 MB each); the least recently used goes first.
+  // 1.14: prepare(id) builds an arena ahead of time a slice per frame (work(ms) is called by the game between
+  // fights), so a fight doesn't start with a freeze. get(id) still builds at once if it has to.
+  const cache = {}, used = [], KEEP = 6;
+  function touch(id) {
+    const i = used.indexOf(id); if (i >= 0) used.splice(i, 1); used.push(id);
+    while (used.length > KEEP) delete cache[used.shift()];
+  }
+  function* build(id) {
     seed = 11 + id.length * 97;
     const back = mk(BW), front = mk(AWX);
     DEFS[id].draw(back.getContext('2d'), front.getContext('2d'));
-    digitize(back, 14, 0.85); digitize(front, 14, 0.85);
-    return (cache[id] = { id, name: DEFS[id].name, pit: DEFS[id].pit || false, back, front, bxOff: -206 });
+    yield;
+    for (const c of [back, front]) for (let y = 0; y < H; y += 48) { digitize(c, 14, 0.85, 1, y, Math.min(H, y + 48)); yield; }
+    return { id, name: DEFS[id].name, pit: DEFS[id].pit || false, back, front, bxOff: -206 };
+  }
+  // one step of a build; the noise seed is saved between steps so other drawing in between can't change the result
+  let job = null;
+  function stepJob() {
+    const keep = seed; seed = job.seed;
+    const t = performance.now(), r = job.it.next();
+    job.seed = seed; seed = keep; job.ms += performance.now() - t;
+    if (r.done) { cache[job.id] = r.value; touch(job.id); api.lastBuild = { id: job.id, ms: Math.round(job.ms) }; job = null; }
+  }
+  function get(id) {
+    if (!DEFS[id]) id = FALLBACK;
+    if (cache[id]) { touch(id); return cache[id]; }
+    if (!job || job.id !== id) job = { id, it: build(id), seed: 11 + id.length * 97, ms: 0 };
+    while (job && job.id === id) stepJob();
+    return cache[id];
+  }
+  function prepare(id) {
+    if (!DEFS[id]) id = FALLBACK;
+    if (cache[id] || (job && job.id === id)) return;
+    job = { id, it: build(id), seed: 11 + id.length * 97, ms: 0 };
+  }
+  // runs build steps for up to ms milliseconds; returns true while there is more to do
+  function work(ms) {
+    const end = performance.now() + ms;
+    while (job && performance.now() < end) stepJob();
+    return !!job;
   }
   function name(id) { return (DEFS[id] || DEFS[FALLBACK]).name; }
   // 1.10: an arena's own fight music (index into GAME.tunes), or null
@@ -188,7 +221,7 @@ const STAGES = (() => {
   function drawBelow(g, W, t, kind) { if (belowFn) belowFn(g, W, t, kind); }
 
   const api = {
-    AW: AWX, H, FLOOR, get, name, tune, forPair, pairArenas, live, fore, drawBelow, pits,
+    AW: AWX, H, FLOOR, get, prepare, work, lastBuild: null, name, tune, forPair, pairArenas, live, fore, drawBelow, pits,
     ROTATION: [],   // arenas the ladder deals out to regular opponents
     SINGLE: [],     // arenas offered in single match
     kit: { R, PI, H, FLOOR, AWX, BW, CX, FY, VY, rand, rr, mk, shade, setSeed: v => { seed = v; }, vg, hgf, glow, shadowRect, speckle, grime, wall, bricks, stucco, stones, win, moon, stars, clouds, fog, treeline, tree, lamp, flag, vignette, pfloor, digitize },
@@ -199,6 +232,7 @@ const STAGES = (() => {
       api.ROTATION = o.rotation || Object.keys(DEFS); api.SINGLE = o.single || api.ROTATION;
       if (o.extra) Object.assign(api, o.extra);
       for (const k in cache) delete cache[k];
+      used.length = 0; job = null;
     },
   };
   return api;

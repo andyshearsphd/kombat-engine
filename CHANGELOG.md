@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.0 (2026-12-08)
+
+Speed and memory, from the 2026-12-08 performance audit. Nothing changes how a game looks or plays.
+
+- Speed meter: open a game once with `?perf=1` and a small line under the round timer shows frames per second, the slowest frame, main-thread time per frame, the digitizer's share of it, the last arena build and the announcer's sound memory, refreshed each second. It stays on for that phone (saved as `kombat_perf`); `?perf=0` turns it off.
+- Arenas are built ahead: the ladder screen starts building the next arena a slice per frame (`STAGES.prepare(id)`, with `STAGES.work(ms)` run on menu frames), so fights no longer start with a freeze. The result is pixel for pixel the same as before. `STAGES.get(id)` still builds at once when it has to.
+- At most six built arenas are kept (about 2.3 MB each); the least recently used is dropped and rebuilt if it comes back.
+- Announcer clips are still downloaded at the start, but only the common calls are decoded then; a fighter's name and win call are decoded at the start of their match or the first time they're said, and at most 16 fighter clips stay decoded. The silence at the end of each clip is trimmed in memory; the pauses between lines still count the full clip, so the timing is unchanged. Sound memory went from about 21.5 MB to 4.4 MB (Muncie Kombat) and 25.1 MB to 3.7 MB (POTUS Kombat) after a full match.
+- `SFX.setClips(base, { names })` (the engine passes the roster's spoken names), `SFX.warm(lines)` and `SFX.voiceMB()`.
+
 ## 1.13.0 (2026-12-04)
 
 - Swing styles: a `swing` special's `mod.style` can be `'chop'` (raised high over the shoulder, brought down in a diagonal stroke) or `'whip'` (cocked back low, lashed out straight). The strike pose holds a beat past the hit so the contact reads. Poses `chop0`, `chop1`, `whip0`, `whip1`. Without a style the swing is unchanged.

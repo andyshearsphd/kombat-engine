@@ -68,7 +68,7 @@
   const CALL = Object.assign({ fight: 'FIGHT!', round: 'ROUND', finish: null, fatality: 'FATALITY', flawless: 'FLAWLESS VICTORY', wins: 'WINS', next: 'NEXT FIGHTER', mirror: 'MIRROR MATCH', endurance: 'ENDURANCE' }, G.calls || {});
   const spoken = s => s.replace(/[!.]/g, '').toLowerCase();
   if (G.voice) SFX.voice(G.voice);
-  if (G.voiceClips) SFX.setClips(G.voiceClips);
+  if (G.voiceClips) SFX.setClips(G.voiceClips, { names: Object.values(ROSTER.ALL).map(d => spokenName(d).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')) });
   if (G.muteKey) SFX.setKey(G.muteKey);
   if (G.tunes || G.menuTune || G.endingTune) SFX.setTunes(G.tunes, G.menuTune, G.endingTune);
   const mascotDef = () => G.mascot && ROSTER.ALL[G.mascot];
@@ -507,6 +507,8 @@
     p1 = newFighter(ROSTER.FIGHTERS[ladder.pick], 0);
     p2 = newFighter(oppDef, 1); p2.mirror = !!meta.mirror;
     game.pairDef = meta.pair || null; game.firstDef = oppDef;
+    // 1.14: get this match's announcer lines ready (names and win calls)
+    SFX.warm([p1.def, p2.def, meta.pair].filter(Boolean).flatMap(d => [spokenName(d), spokenName(d) + ' ' + spoken(CALL.wins)]));
     const lv = ladder.rung / Math.max(1, ladder.opps.length - 1);
     p2.cpu.lvl = oppDef.cpuLvl != null ? oppDef.cpuLvl : mode === 'single' ? (oppDef.boss ? 0.6 : 0.38) : oppDef.boss ? 0.55 + lv * 0.2 : 0.12 + lv * 0.5;
     if (!game.demo) p2.cpu.lvl = Math.min(0.97, p2.cpu.lvl * DIFF[diff].cpu);   // 1.11: the difficulty setting
@@ -2090,6 +2092,7 @@
     elControls.classList.remove('on'); elPause.classList.remove('on');
     bgDark(); ui = [];
     if (ladder.t0 == null) ladder.t0 = performance.now();
+    STAGES.prepare(ladder.stages[ladder.rung]);   // 1.14: build the next arena while the ladder is on screen
     const g = ctx, t = game.time, pt = (performance.now() - ladder.t0) / 1000, n = ladder.opps.length, r = ladder.rung;
     // the tower: one big step per opponent, the final boss on top. The first time it is shown the
     // camera scans it top to bottom; after each win your marker climbs one step.
@@ -2256,13 +2259,38 @@
   let last = performance.now(), acc = 0;
   const STEP = 1 / 60;
   function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const gap = now - last, dt = Math.min(0.1, gap / 1000); last = now;
+    const t0 = performance.now();
     acc += dt * (window.MK_SPEED || 1);
     let n = 0;
     while (acc >= STEP && n < 40) { if (screen !== 'play') game.time += STEP; step(STEP); acc -= STEP; n++; }
     if (n >= 40) acc = 0;
     render();
+    if (screen !== 'play') STAGES.work(6);   // 1.14: arenas being built ahead get a slice of each menu frame
+    if (PERF) perfMeter(now, gap, performance.now() - t0);
     requestAnimationFrame(frame);
+  }
+  // 1.14: a speed meter for checking on a real phone. Open the game once with ?perf=1 and it stays on for that
+  // phone (?perf=0 turns it off): frames per second, the slowest frame, main-thread time per frame, the digitizer's
+  // share of it, the last arena build and the announcer's sound memory, refreshed each second.
+  const PERF = (() => {
+    const q = new URLSearchParams(location.search).get('perf');
+    try { if (q != null) localStorage.setItem('kombat_perf', q === '0' ? '' : '1'); return !!localStorage.getItem('kombat_perf'); } catch (e) { return q != null && q !== '0'; }
+  })();
+  const PM = { n: 0, t0: 0, worst: 0, work: 0, line: 'MEASURING...' };
+  function perfMeter(now, gap, work) {
+    PM.n++; PM.work += work; if (PM.n > 1) PM.worst = Math.max(PM.worst, gap);
+    if (now - PM.t0 >= 1000) {
+      const b = STAGES.lastBuild;
+      if (PM.t0) PM.line = Math.round(PM.n * 1000 / (now - PM.t0)) + ' FPS   WORST ' + Math.round(PM.worst) + 'MS   CPU ' + (PM.work / PM.n).toFixed(1) + 'MS   DIGI ' + (R.digi.ms / PM.n).toFixed(1) + 'MS' +
+        (b ? '   ARENA ' + b.ms + 'MS' : '') + '   VOICE ' + SFX.voiceMB().toFixed(1) + 'MB';
+      PM.n = 0; PM.worst = 0; PM.work = 0; R.digi.ms = 0; PM.t0 = now;
+    }
+    const g = ctx; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    g.font = '8px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    const w = g.measureText(PM.line).width + 8;
+    g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect((W - w) / 2, 23, w, 11); g.fillStyle = '#80ff90'; g.fillText(PM.line, W / 2, 31.5);   // under the round timer, clear of PAUSE
+    g.restore();
   }
   TXT.ready.then(() => { last = performance.now(); requestAnimationFrame(frame); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') paused = true; });
