@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.18.0** adds a character guide: `GAME.bios: true` puts a CHARACTERS button on the ABOUT page that opens a scrolling, alphabetical list of every fighter and boss. Tapping a name shows its portrait, its full body and two sentences from `def.lore` or `GAME.lore[id]`: the real-world story, then the fighter in the game. `{ sort: 'last' }` files people by last name, `{ extras: true }` lists practice opponents too. Off by default; on in POTUS Kombat and Legendary Kombat.
+
 **1.17.0** adds new body types as fighter fields, all off unless a fighter sets them: `poseMod` (rewrite any pose, for four-legged fighters), `noLegs` and `hover` (a floating body), `noArms` and `kickOnly` (a legs-only body). Muncie Kombat and POTUS Kombat are unchanged.
 
 **1.16.0** adds `GAME.oneEye`: side-profile human heads drawn with `KIT.humanHead` show one eye instead of the 3/4 view's two. A head can also set `oneEye` itself. Off by default, so Muncie Kombat and POTUS Kombat look the same.
@@ -39,8 +41,8 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | Game | Repo | Engine version |
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.15.0 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.15.0 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.17.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.18.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.18.0 |
 
 ## Controls
 

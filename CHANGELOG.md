@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.18.0 (2026-12-10)
+
+- `GAME.bios` (default false): a CHARACTERS button on the ABOUT page opens a character guide. Down the left, a scrolling list of every fighter and boss, alphabetical (drag to scroll, tap to pick; arrow keys and the mouse wheel work on desktop). On the right, the pick's name, portrait, full body, its `term` or BOSS label, and two sentences from `def.lore` or `GAME.lore[id]`: the real-world story in white, the fighter in the game in gold. The type shrinks to fit. Options: `{ sort: 'last' }` sorts people by last name (skipping III, JR. and the like), `def.sortName` overrides any one entry, `{ extras: true }` lists single-match extras, `{ title }` renames the page. Turned on in POTUS Kombat and Legendary Kombat; Muncie Kombat unchanged.
+
 ## 1.17.0 (2026-12-10)
 
 New body types for Legendary Kombat, each a fighter field that is off by default. Muncie Kombat and POTUS Kombat are unchanged (both tested with CPU fights on this build, no errors).
