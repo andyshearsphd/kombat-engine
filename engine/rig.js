@@ -372,10 +372,16 @@ const RIG = (() => {
       g.translate(pv[0], pv[1]); g.rotate(J.p.rot); g.translate(-pv[0], -pv[1]);
     }
     if (o.skeleton) { drawSkeleton(g, d, J, def, o); g.restore(); return J; }
+    // 1.19: the wings-only pass (drawn behind both fighters) and the body pass that skips them
+    if (o.wingsOnly) { if (def.wings && !def.noArms) { drawArm(g, d, def, J.AB, true, st); if (!o.noArmF) drawArm(g, d, def, J.AF, false, st); } g.restore(); return J; }
+    const noW = def.wings && o.noWings;
     if (def.behind) def.behind(g, d, J, st);
     if (def.chair) chair(g, d, J, st, def.chair, 'back');
     // 1.17: def.noArms leaves both arms off (a legs-only body); def.noLegs leaves both legs off (a hovering body under a skirt)
-    if (!def.noArms) drawArm(g, d, def, J.AB, true, st);
+    if (!def.noArms && !noW) drawArm(g, d, def, J.AB, true, st);
+    // 1.19: def.wingsBehind draws the near wing behind the body too, so a wing never covers its own fighter
+    const wBack = def.wings && def.wingsBehind && !o.noArmF && !def.noArms;
+    if (wBack && !noW) drawArm(g, d, def, J.AF, false, st);
     if (def.backHand) def.backHand(g, d, J, st);
     if (!def.noLegs) drawLeg(g, d, def, J.LB, true, o);
     if (def.tail) def.tail(g, d, J, st);
@@ -389,7 +395,7 @@ const RIG = (() => {
     if (st.wounds && st.wounds.length && !o.noWounds) drawWounds(g, d, J, st.wounds.filter(w => !(o.noHead && w.j === 'head')));
     // 1.10: o.noArmF leaves the near arm off (torn away in a fatality), with a bloody stump at the shoulder
     if (o.noArmF) { const sh = J.AF.s0; ball(g, sh[0], sh[1], d.shR * 1.05, '#7a0010'); ball(g, sh[0] + 0.6, sh[1] - 0.4, d.shR * 0.42, '#e8e0d0'); }
-    else { if (!def.noArms) drawArm(g, d, def, J.AF, false, st); if (def.frontHand) def.frontHand(g, d, J, st); }
+    else { if (!def.noArms && !wBack && !noW) drawArm(g, d, def, J.AF, false, st); if (def.frontHand) def.frontHand(g, d, J, st); }
     g.restore();
     return J;
   }

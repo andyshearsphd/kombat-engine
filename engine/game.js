@@ -316,7 +316,7 @@
   // any special slot: 'proj' throws the slot's projectile, every other kind is a move from SP2
   function startSpecial(f, sp) {
     f.curSp = sp;
-    if (sp.kind === 'proj') { const C = sp.proj && G.projectiles[sp.proj.kind]; startMove(f, C && C.point ? MV.point : C && C.overhand ? MV.overhand : MV.proj); return; }
+    if (sp.kind === 'proj') { const C = sp.proj && G.projectiles[sp.proj.kind]; f.projName = sp.name; startMove(f, C && C.point ? MV.point : C && C.overhand ? MV.overhand : MV.proj); return; }
     const kind = sp.kind, mv = Object.assign({ kind, name: sp.name }, SP2[kind] || SP2.rush, sp.mod || {});
     startMove(f, mv);
     if (kind === 'cloud') SFX.splat();
@@ -1421,7 +1421,8 @@
     while (tr.rot - f.pose.rot < -PI) f.pose.rot -= 2 * PI;
     f.pose = R.lerp(f.d, f.pose, tr, rate);
     f.st2 = Object.assign(f.st2 || {}, {
-      move: f.state === 'attack' && f.move ? (f.move.kind || null) : null, mname: f.state === 'attack' && f.move ? f.move.name : null,
+      // 1.19: a projectile special now reports st.move 'proj' and the special's name, so hand hooks can draw the weapon that fires it
+      move: f.state === 'attack' && f.move ? (f.move.kind || (f.move.spawn ? 'proj' : null)) : null, mname: f.state === 'attack' && f.move ? (f.move.name || (f.move.spawn ? f.projName : null)) : null,
       mt: f.mt, wheel: f.x / (f.d.shin * 0.55), slow: f.slowT > 0, wounds: f.st2.wounds || [],
       t: f.t, dead: f.dead && f.state !== 'script' ? true : f.st2.dead, hurt: ['hit', 'air', 'down'].includes(f.state) && !f.dead,
       claws: f.state === 'attack', axe: f.state === 'script' ? f.st2.axe : false,
@@ -1630,8 +1631,10 @@
     gg2.setTransform(1, 0, 0, 1, 0, 0); gg2.globalCompositeOperation = 'source-in'; gg2.fillStyle = col; gg2.fillRect(0, 0, 360, 320);
     g.globalAlpha = alpha; g.drawImage(gcv, x - 180, y - 250); g.globalAlpha = 1;
   }
-  function drawFighter(g, f) {
-    drawGhosts(g, f);
+  // 1.19: wingsBehind fighters fly with their wings drawn first, behind both fighters, so no wing covers a punch
+  const wingPass = f => f.def.wingsBehind && f.def.wings && !f.hidden && !(f.state === 'win' && f.def.front && winT(f) >= TURN) && !(f.def.vanish && f.state === 'script' && f.ro.gone);
+  function drawFighter(g, f, wingsOnly) {
+    if (!wingsOnly) drawGhosts(g, f);
     if (f.hidden) return;
     if (f.def.vanish && f.state === 'script' && f.ro.gone) return;
     g.save();
@@ -1639,9 +1642,11 @@
     if (f.flashT > 0) g.globalAlpha = 0.7;
     if (f.alpha != null && f.alpha < 1) g.globalAlpha = Math.max(0.05, f.alpha);
     // shadow
-    if (!f.ro.noShadow) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(f.x, FLOOR + 1, halfW(f) * 1.4 * (1 - Math.min(0.6, (FLOOR - f.y) / 200)), 3.5, 0, 0, PI * 2); g.fill(); }
+    if (!f.ro.noShadow && !wingsOnly) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(f.x, FLOOR + 1, halfW(f) * 1.4 * (1 - Math.min(0.6, (FLOOR - f.y) / 200)), 3.5, 0, 0, PI * 2); g.fill(); }
     const ro = Object.assign({}, f.ro);
     if (f.ro.scale) ro.scale = f.ro.scale;
+    const wp = wingPass(f);
+    if (wingsOnly) ro.wingsOnly = true; else if (wp) ro.noWings = true;
     // 1.17: def.hover = px floats the drawn fighter above the floor with a slow bob (the shadow stays down)
     const hov = f.def.hover && !f.ro.flat ? f.def.hover * f.d.k * (1 + Math.sin(f.t * 2.4) * 0.18) : 0;
     const fx = f.x + (f.ro.dx || 0), fy = f.y + (f.ro.dy || 0) - hov;
@@ -1660,9 +1665,10 @@
       // scripted moves are digitized every frame; in a fatality only the fighter performing it is
       const every = (game.phase === 'fatality' ? f === game.winner : f.state === 'script') ? 1 : 2, ph = f === p2 ? 1 : 0;
       R.digi(g, fx, fy + hop, gg => R.draw(gg, { def: f.def, d: f.d, x: fx, y: fy + hop, face: spun ? -f.face : f.face, t: f.t, st: f.st2 }, f.pose, ro),
-        { cache: f.dcache, every, phase: ph, box: [50, 20, 280, 310],
+        { cache: wingsOnly ? (f.wcache || (f.wcache = {})) : f.dcache, every, phase: ph, box: [50, 20, 280, 310],
           tint: f.ro.ash ? [0.3, 0.3, 0.32] : f.ro.char ? [0.45, 0.35, 0.3] : f.slowT > 0 ? [0.78, 0.92, 1.25] : f.mirror ? [0.62, 0.66, 0.85] : null });
     }
+    if (wingsOnly) { g.restore(); return; }
     // the wounded keep bleeding
     if (!f.hidden && f.hp < 70 && Math.random() < (1 - f.hp / 70) * 0.25 && f.state !== 'script') { const hp = R.jointWorld(f, f.pose, Math.random() < 0.5 ? 'head' : 'chest'); FX.blood(hp[0], hp[1], 1, 0, 0.15); }
     if (f.blind > 0 && f.state === 'hit') {
@@ -1712,6 +1718,7 @@
     FX.drawDecals(g);
     FX.drawProps(g, 'back');
     const rk = f => (f.ro.top ? 2 : 0) + (f.state === 'attack' ? 1 : 0), order = [p1, p2].sort((a, b) => rk(a) - rk(b));
+    for (const f of order) if (wingPass(f)) drawFighter(g, f, true);
     for (const f of order) drawFighter(g, f);
     FX.drawGibs(g);
     for (const p of projs) drawProj(g, p);
@@ -1920,7 +1927,12 @@
   // body and two sentences: def.lore (or GAME.lore[id]) = [the real-world story, the fighter in this game]. GAME.bios = true, or
   // { extras: true } to list the single-match extras too, { title } to rename the page, { sort: 'last' } for last names.
   let bioPick = 0, bioScroll = 0, bioDrag = null;
-  const BIO_ROW = 17, BIO_LIST = { x: 4, y: 30, w: 128 };
+  const BIO_ROW = 17, BIO_LIST = { x: 4, y: 30, w: 124 };
+  // 1.19: the phone's safe-area insets (a notch or camera cutout) in canvas units, read through a hidden probe
+  const safeProbe = document.createElement('div');
+  safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);';
+  document.body.appendChild(safeProbe);
+  function safeInsets() { const cs = getComputedStyle(safeProbe), r = cv.getBoundingClientRect(), k = r.width ? W / r.width : 1; return [Math.max(0, (parseFloat(cs.paddingLeft) || 0) - r.left) * k, Math.max(0, (parseFloat(cs.paddingRight) || 0) - (window.innerWidth - r.right)) * k]; }
   function bioList() {
     const o = typeof G.bios === 'object' ? G.bios : {};
     const all = ROSTER.FIGHTERS.concat(ROSTER.BOSSES || [], o.extras ? ROSTER.EXTRAS || [] : []);
@@ -1934,6 +1946,8 @@
   function renderBios() {
     elControls.classList.remove('on'); elPause.classList.remove('on');
     bgDark(); ui = [];
+    // the list keeps clear of a notch on either side (phones can be turned either way): the larger inset, at least 22
+    const ins = safeInsets(), gap = Math.max(22, ins[0], ins[1]); BIO_LIST.x = gap;
     const g = ctx, t = game.time, list = bioList(), L = BIO_LIST, lh = bioListH();
     if (bioPick >= list.length) bioPick = 0;
     bioScroll = bioClamp(list.length);
@@ -1951,28 +1965,26 @@
     g.restore();
     // a scroll bar when the list is longer than the well
     if (list.length * BIO_ROW > lh) { const th = Math.max(16, lh * lh / (list.length * BIO_ROW)), ty = L.y + (lh - th) * (bioScroll / (list.length * BIO_ROW - lh)); g.fillStyle = 'rgba(216,160,48,0.6)'; g.fillRect(L.x + L.w - 3, ty, 2, th); }
-    // the panel: name, the portrait, the full body, then the two sentences
-    const def = list[bioPick], px = L.x + L.w + 10, pw = W - px - 6;
+    // the panel: the name, the two sentences, and the fighter standing full size on the right
+    const def = list[bioPick], px = L.x + L.w + 12;
     if (def) {
       TXT.draw(g, def.name, px, L.y - 1, { size: 13, fill: 'fire', italic: false });
-      const mw = 46, mh = 54, my = L.y + 17;
-      portrait(g, def, px, my, mw, mh, true, t);
-      const bx = W - 54, by = my + 108, f = { def, d: def.dk, x: bx, y: by, face: -1, t };
-      g.save(); const sp = g.createRadialGradient(bx, by - 50, 4, bx, by - 40, 70); sp.addColorStop(0, 'rgba(232,220,192,0.35)'); sp.addColorStop(1, 'rgba(40,10,10,0)'); g.fillStyle = sp; g.fillRect(bx - 70, by - 120, 140, 130);
-      g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.ellipse(bx, by + 1, 24, 4, 0, 0, PI * 2); g.fill();
-      // big fighters are shrunk to fit the panel; small ones stay their size
-      const fit = Math.min(1, 112 / Math.max(1, def.dk.thigh + def.dk.shin + def.dk.torso + def.dk.neck + 24) / (def.poseMod ? 1.2 : 1));
+      if (def.term || def.boss) TXT.draw(g, def.term || 'BOSS', px, L.y + 15, { size: 7, fill: 'blood', italic: false, shadow: false });
+      const bx = W - gap - 56, by = H - 30, f = { def, d: def.dk, x: bx, y: by, face: -1, t };
+      g.save(); const sp = g.createRadialGradient(bx, by - 70, 6, bx, by - 60, 100); sp.addColorStop(0, 'rgba(232,220,192,0.38)'); sp.addColorStop(1, 'rgba(40,10,10,0)'); g.fillStyle = sp; g.fillRect(bx - 100, by - 190, 200, 200);
+      g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.ellipse(bx, by + 1, 30, 5, 0, 0, PI * 2); g.fill();
+      // every fighter is shown about the same height, so a small one is enlarged and a giant shrunk to fit
+      const fit = Math.min(1.5, 158 / Math.max(1, (def.dk.thigh + def.dk.shin + def.dk.torso + def.dk.neck + 24) * (def.poseMod ? 1.25 : 1)));
       g.translate(bx, by); g.scale(fit, fit); g.translate(-bx, -by);
       R.digi(g, f.x, f.y, gg => R.draw(gg, f, modPose(f, def.chair ? chairPose(f, PS.stance(t)) : PS.stance(t)), {}), { cache: MENU_DC.spot, key: 'bio_' + def.id + '_' + Math.round(fit * 100) });
       g.restore();
-      if (def.term || def.boss) TXT.draw(g, def.term || 'BOSS', px + mw + 6, my + 2, { size: 7, fill: 'blood', italic: false, shadow: false });
-      // the two sentences, under the portrait, beside the full body; the type shrinks until both fit
-      const lore = def.lore || (G.lore && G.lore[def.id]) || [def.bio || ''], tx = px + mw + 6, tw = Math.max(80, W - 100 - tx), ty = my + 12, th = H - 30 - ty;
-      let size = 8.5, blocks;
-      for (; size >= 5.5; size -= 0.5) { blocks = lore.map((s, i) => bioWrap(g, s, size, i === 0 && size > 0 ? tw : tw)); const n = blocks.reduce((a, b) => a + b.length, 0); if (n * size * 1.32 + (blocks.length - 1) * size * 0.8 <= th) break; }
-      let y = ty; blocks.forEach((ls, i) => { ls.forEach(ln => { TXT.draw(g, ln, tx, y, { size, fill: i === 0 ? 'white' : 'gold', italic: false, shadow: false }); y += size * 1.32; }); y += size * 0.8; });
+      // the two sentences fill the space between the list and the fighter; the type shrinks until both fit
+      const lore = def.lore || (G.lore && G.lore[def.id]) || [def.bio || ''], tx = px, tw = Math.max(90, bx - 62 - tx), ty = L.y + 27, th = H - 30 - ty;
+      let size = 9, blocks;
+      for (; size >= 5.5; size -= 0.5) { blocks = lore.map(s2 => bioWrap(g, s2, size, tw)); const n = blocks.reduce((a, b) => a + b.length, 0); if (n * size * 1.32 + (blocks.length - 1) * size * 0.9 <= th) break; }
+      let y = ty; blocks.forEach((ls, i) => { ls.forEach(ln => { TXT.draw(g, ln, tx, y, { size, fill: i === 0 ? 'white' : 'gold', italic: false, shadow: false }); y += size * 1.32; }); y += size * 0.9; });
     }
-    uiButton('BACK', 4, H - 25, 52, 21, () => { screen = 'about'; }, 'gold', 11);
+    uiButton('BACK', L.x, H - 25, 52, 21, () => { screen = 'about'; }, 'gold', 11);
     grit();
   }
   // dragging the list scrolls it; a tap without a drag picks the name under the finger

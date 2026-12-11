@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0 (2026-12-11)
+
+- Character guide (`GAME.bios`): the list and BACK button keep clear of a phone notch or camera cutout. The engine reads the safe-area insets and leaves the larger of the two (at least 22 canvas pixels) on both sides, since a phone can be turned either way. The small portrait is gone; the full body now stands much bigger on the right, every fighter shown at about the same height, with the two sentences between the list and the body. Changes POTUS Kombat and Legendary Kombat.
+- `wingsBehind: true` (fighter field, off by default): with `wings`, both wings are drawn in their own pass behind both fighters, so a wing never covers its own body, the opponent, or a punch landing. Menus and portraits draw them as before. Rig options `wingsOnly` and `noWings` do the two passes.
+- Fix: during a projectile special, the state passed to `frontHand` and `backHand` now has `move: 'proj'` and `mname` set to the special's name (before, both were null), so a hand hook can draw the gun that fires it. Changes POTUS Kombat: Booth's derringer now shows while he fires. Muncie Kombat has no hook that reads it.
+
 ## 1.18.0 (2026-12-10)
 
 - `GAME.bios` (default false): a CHARACTERS button on the ABOUT page opens a character guide. Down the left, a scrolling list of every fighter and boss, alphabetical (drag to scroll, tap to pick; arrow keys and the mouse wheel work on desktop). On the right, the pick's name, portrait, full body, its `term` or BOSS label, and two sentences from `def.lore` or `GAME.lore[id]`: the real-world story in white, the fighter in the game in gold. The type shrinks to fit. Options: `{ sort: 'last' }` sorts people by last name (skipping III, JR. and the like), `def.sortName` overrides any one entry, `{ extras: true }` lists single-match extras, `{ title }` renames the page. Turned on in POTUS Kombat and Legendary Kombat; Muncie Kombat unchanged.
