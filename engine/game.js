@@ -40,6 +40,7 @@
     closeWin: 15,             // 1.11: the CPU's health under which a CPU match win counts as close (the closeCpuWin pop-in)
     difficulty: false,        // 1.11: true puts an EASY / NORMAL / HARD setting on the title screen
     cpuSkipFatal: 0,          // 1.11: how often a CPU winner just knocks the loser down instead of doing a fatality
+    oneEye: false,            // 1.16: true draws every KIT.humanHead side profile with one eye instead of two (a head's own oneEye wins)
     cpuFumble: 0,             // 1.11: how often a CPU winner dithers until the FINISH moment passes (the cpuMissedFatality pop-in)
     demo: 0,                  // 1.11: seconds on the title screen before a CPU vs CPU demo fight starts (0 = never)
     winPoses: null,           // (kit) => { id: { fp, fx, draw } }: victory poses

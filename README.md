@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.16.0** adds `GAME.oneEye`: side-profile human heads drawn with `KIT.humanHead` show one eye instead of the 3/4 view's two. A head can also set `oneEye` itself. Off by default, so Muncie Kombat and POTUS Kombat look the same.
+
 **1.15.0** draws each piece of lettering once and reuses it instead of redrawing headlines every frame, a suspect for the slowdowns a real phone showed on the arena picker and under round-end banners. It looks the same. `?txt=0` and `?txt=1` switch it off and on so the speed meter can compare.
 
 **1.14.0** is about speed and memory, with no change to how anything looks or plays: a speed meter for checking on a real phone (`?perf=1`), arenas built ahead on the ladder screen so fights start without a freeze, at most six built arenas kept, and announcer clips decoded only when needed with their trailing silence trimmed (sound memory down from about 22 to 25 MB to under 5 MB). See CHANGELOG.md.
@@ -36,6 +38,7 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.15.0 |
 | POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.15.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.16.0 |
 
 ## Controls
 

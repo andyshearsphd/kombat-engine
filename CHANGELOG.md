@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0 (2026-12-10)
+
+- `GAME.oneEye` (default false): every side-profile head drawn with `KIT.humanHead` leaves off the far eye and far brow, a true profile instead of the 3/4 view. A head can pass `oneEye: true` or `false` to `humanHead` to override the game setting. Asked for by Legendary Kombat; Muncie Kombat and POTUS Kombat are unchanged.
+
 ## 1.15.0 (2026-12-08)
 
 - Lettering is drawn once and reused: each finished piece of text (string, size, font, fill, outline, slant, shadow, drawing scale) is painted into a small picture the first time and stamped after that, instead of being outlined and filled again every frame. The 300 most recently used are kept. It looks the same (unscaled text differs by at most 3 of 255 in one color channel; scaled text by slight edge resampling). Added because a real phone (Safari) dropped to 11 to 25 fps on the arena picker and under round-end banners while the game's own work stayed under 5 ms a frame, which points at drawing the browser does after the game's code, and headline lettering is the common factor there. Not yet confirmed on the phone.

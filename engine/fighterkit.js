@@ -58,7 +58,7 @@ const KIT = (() => {
   }
   function brow(g, x, y, w, ang, c = 'rgba(30,15,5,0.85)', t = 1.2) { R.line(g, x - w / 2, y - Math.sin(ang) * w / 2, x + w / 2, y + Math.sin(ang) * w / 2, c, t); }
 
-  // a 3/4 profile human head; o: { skin, chin, nose, back(g), front(g), beard(g), mouth(g), glasses, eyeC }
+  // a 3/4 profile human head; o: { skin, chin, nose, back(g), front(g), beard(g), mouth(g), glasses, eyeC, oneEye }
   function humanHead(g, st, o) {
     const S = o.skin, ch = o.chin || 0, nz = o.nose || 0;
     g.save(); g.scale(0.9, 0.9);
@@ -88,9 +88,11 @@ const KIT = (() => {
     g.fillStyle = 'rgba(255,230,210,0.15)'; g.beginPath(); g.ellipse(8.5, -9.5, 2.2, 1.6, 0, 0, PI * 2); g.fill();
     g.restore();
     // eyes (far eye partly hidden by the nose bridge)
-    eye(g, 4.6, -12.3, 1.1, st, { iris: o.eyeC });
+    // 1.16: o.oneEye, or GAME.oneEye for every head, leaves the far eye and brow off for a true side profile
+    const one = o.oneEye != null ? o.oneEye : !!(window.GAME && window.GAME.oneEye);
+    if (!one) eye(g, 4.6, -12.3, 1.1, st, { iris: o.eyeC });
     eye(g, 9, -12.2, 1.35, st, { iris: o.eyeC });
-    brow(g, 9, -14.3, 3.6, 0.15, o.browC); brow(g, 4.6, -14.4, 3, -0.1, o.browC);
+    brow(g, 9, -14.3, 3.6, 0.15, o.browC); if (!one) brow(g, 4.6, -14.4, 3, -0.1, o.browC);
     // nose shadow + nostril
     g.fillStyle = 'rgba(60,20,10,0.35)'; g.beginPath(); g.moveTo(10.6, -12.5); g.quadraticCurveTo(11.5, -9.5, 10.4, -8); g.lineTo(11.4, -7.8); g.quadraticCurveTo(12.4, -10, 10.8, -12.8); g.fill();
     g.fillStyle = 'rgba(30,8,4,0.6)'; g.fillRect(11.3 + nz * 0.5, -8.1, 0.9, 0.7);
