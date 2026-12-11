@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.17.0** adds new body types as fighter fields, all off unless a fighter sets them: `poseMod` (rewrite any pose, for four-legged fighters), `noLegs` and `hover` (a floating body), `noArms` and `kickOnly` (a legs-only body). Muncie Kombat and POTUS Kombat are unchanged.
+
 **1.16.0** adds `GAME.oneEye`: side-profile human heads drawn with `KIT.humanHead` show one eye instead of the 3/4 view's two. A head can also set `oneEye` itself. Off by default, so Muncie Kombat and POTUS Kombat look the same.
 
 **1.15.0** draws each piece of lettering once and reuses it instead of redrawing headlines every frame, a suspect for the slowdowns a real phone showed on the arena picker and under round-end banners. It looks the same. `?txt=0` and `?txt=1` switch it off and on so the speed meter can compare.
@@ -38,7 +40,7 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.15.0 |
 | POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.15.0 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.16.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.17.0 |
 
 ## Controls
 
@@ -166,6 +168,11 @@ Specials and fatalities:
 | `fatals: [{ id, name }]` | Up to three fatalities (slots DOWN, DOWN + PUNCH; FORWARD, FORWARD + KICK; BACK, BACK + PUNCH). The 1.0 fields `fatal` and `alt` still work |
 | `throw` | `suplex` (default), `hip`, `shoulder` or `spin` |
 | `chair: true` or `{ metal, tire, plate, spikes }` | Fights seated in an armored wheelchair: seated poses, chair ram for kicks, roll-over stomp, no wall run |
+| `poseMod(pose, f, state)` | 1.17: rewrites any pose before it is used, for a body that moves differently (Legendary Kombat's four-legged fighters drop to all fours for idle, walk, crouch and block, and rear up for everything else) |
+| `noLegs: true` | 1.17: both legs are left off (a body that floats under a skirt) |
+| `hover: px` | 1.17: the drawn fighter floats this far above the floor (scaled by size) with a slow bob; the shadow stays on the floor |
+| `noArms: true` | 1.17: both arms are left off (a legs-only body); hand hooks still run |
+| `kickOnly: true` | 1.17: PUNCH kicks too (a roundhouse with a direction), and there is no punch throw |
 
 Move kinds added in 1.1: `swing` (weapon strike; draw the weapon in `frontHand` when `st.move === 'swing'`), `rise` (rising uppercut, `mod.fire` for flames), `parry` (stops a hit or sends a projectile back; `mod.word` is the banner), `cgrab` (command grab; `mod.hold` is `drain`, `shake`, `stun` or `pull`, `mod.range` its reach). Hit effects: `stun`, `daze`, `blind`, `slow`, `knock`, `launch`, `trip`.
 

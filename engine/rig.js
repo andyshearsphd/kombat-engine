@@ -374,12 +374,13 @@ const RIG = (() => {
     if (o.skeleton) { drawSkeleton(g, d, J, def, o); g.restore(); return J; }
     if (def.behind) def.behind(g, d, J, st);
     if (def.chair) chair(g, d, J, st, def.chair, 'back');
-    drawArm(g, d, def, J.AB, true, st);
+    // 1.17: def.noArms leaves both arms off (a legs-only body); def.noLegs leaves both legs off (a hovering body under a skirt)
+    if (!def.noArms) drawArm(g, d, def, J.AB, true, st);
     if (def.backHand) def.backHand(g, d, J, st);
-    drawLeg(g, d, def, J.LB, true, o);
+    if (!def.noLegs) drawLeg(g, d, def, J.LB, true, o);
     if (def.tail) def.tail(g, d, J, st);
-    if (def.bodyDraw) { const up = J.p.lF[0] - J.p.lean > 0.9; if (!up) drawLeg(g, d, def, J.LF, false, o); def.bodyDraw(g, d, J, st); if (up) drawLeg(g, d, def, J.LF, false, o); }
-    else { drawTorso(g, d, def, J, st); drawLeg(g, d, def, J.LF, false, o); if (def.skirt) def.skirt(g, d, J, st); }
+    if (def.bodyDraw) { const up = J.p.lF[0] - J.p.lean > 0.9; if (!up && !def.noLegs) drawLeg(g, d, def, J.LF, false, o); def.bodyDraw(g, d, J, st); if (up && !def.noLegs) drawLeg(g, d, def, J.LF, false, o); }
+    else { drawTorso(g, d, def, J, st); if (!def.noLegs) drawLeg(g, d, def, J.LF, false, o); if (def.skirt) def.skirt(g, d, J, st); }
     if (def.chair) chair(g, d, J, st, def.chair, 'front');
     if (def.neckDraw) def.neckDraw(g, d, J, st);
     else if (!o.noHead && !def.bodyDraw) seg(g, lerp2(J.sh, J.nk, -0.3), J.nk, d.shW * 0.36, d.shW * 0.32, def.col.neck || def.col.hand, (def.mat && def.mat.neck) || 'skin', { seed: 5 });
@@ -388,7 +389,7 @@ const RIG = (() => {
     if (st.wounds && st.wounds.length && !o.noWounds) drawWounds(g, d, J, st.wounds.filter(w => !(o.noHead && w.j === 'head')));
     // 1.10: o.noArmF leaves the near arm off (torn away in a fatality), with a bloody stump at the shoulder
     if (o.noArmF) { const sh = J.AF.s0; ball(g, sh[0], sh[1], d.shR * 1.05, '#7a0010'); ball(g, sh[0] + 0.6, sh[1] - 0.4, d.shR * 0.42, '#e8e0d0'); }
-    else { drawArm(g, d, def, J.AF, false, st); if (def.frontHand) def.frontHand(g, d, J, st); }
+    else { if (!def.noArms) drawArm(g, d, def, J.AF, false, st); if (def.frontHand) def.frontHand(g, d, J, st); }
     g.restore();
     return J;
   }
@@ -462,7 +463,7 @@ const RIG = (() => {
     }
     if (Fd.body) Fd.body(g, d, G, st);
     else {
-      for (const L of legs) {
+      for (const L of def.noLegs ? [] : legs) {
         seg(g, L.knee, L.foot, d.kneeR, d.ankleR, c.legL || c.legU, ms.legL || ms.legU || 'skin', { seed: 60 + L.sd, bb: 0.2 });
         if (def.sock) seg(g, lerp2(L.knee, L.foot, def.sockLow ? 0.84 : 0.5), L.foot, d.ankleR * 1.1, d.ankleR * 1.05, def.sock, 'cloth', { seed: 62 });
         seg(g, L.hip, L.knee, d.thighR, d.kneeR, c.legU, ms.legU || 'skin', { seed: 64 + L.sd, bf: 0.1 });
@@ -495,7 +496,7 @@ const RIG = (() => {
       if (Fd.collar) Fd.collar(g, d, G, st);
     }
     // arms
-    for (const A of [arms.L, arms.R]) {
+    for (const A of def.noArms ? [] : [arms.L, arms.R]) {
       if (Fd.wing) { Fd.wing(g, d, A, st); continue; }
       seg(g, A.el, A.wr, d.elbowR, d.wristR, c.armL || c.armU, ms.armL || ms.armU || 'skin', { seed: 70 + A.sd, bf: 0.2 });
       if (c.cuff) seg(g, lerp2(A.el, A.wr, 0.82), A.wr, d.wristR * 1.2, d.wristR * 1.2, c.cuff, 'cloth', { seed: 72 });

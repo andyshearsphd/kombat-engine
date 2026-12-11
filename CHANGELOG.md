@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.17.0 (2026-12-10)
+
+New body types for Legendary Kombat, each a fighter field that is off by default. Muncie Kombat and POTUS Kombat are unchanged (both tested with CPU fights on this build, no errors).
+
+- `poseMod(pose, f, state)`: called on every target pose (after the seated-fighter pose for chair fighters) and on the menu and portrait stances, so a game can reshape how a body moves. Legendary Kombat uses it to put four-legged fighters on all fours for idle, walk, crouch and block while every attack, hit and fatality pose rears up.
+- `noLegs: true`: the rig and the front view leave both legs off.
+- `hover: px`: the fighter is drawn floating that far above the floor (times its size), bobbing slowly; hitboxes and the shadow stay where they were.
+- `noArms: true`: the rig and the front view leave both arms off; `frontHand` and `backHand` still run.
+- `kickOnly: true`: the punch button kicks (a roundhouse with a direction), and the punch throw is skipped. Down plus punch is still the uppercut, so stage fatalities work.
+
 ## 1.16.0 (2026-12-10)
 
 - `GAME.oneEye` (default false): every side-profile head drawn with `KIT.humanHead` leaves off the far eye and far brow, a true profile instead of the 3/4 view. A head can pass `oneEye: true` or `false` to `humanHead` to override the game setting. Asked for by Legendary Kombat; Muncie Kombat and POTUS Kombat are unchanged.
