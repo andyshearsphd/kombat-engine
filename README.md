@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.20.0** reworks the character guide: no page title, the name in headline type, and SINGLE MATCH and ARCADE LADDER buttons under a playable fighter's text that start a game with them.
+
 **1.19.0** keeps the character guide clear of a phone notch, drops its small portrait for a much bigger full body, adds `wingsBehind` (wings drawn behind the body so they never hide the action), and reports `move: 'proj'` and the special's name to hand hooks during projectile specials.
 
 **1.18.0** adds a character guide: `GAME.bios: true` puts a CHARACTERS button on the ABOUT page that opens a scrolling, alphabetical list of every fighter and boss. Tapping a name shows its portrait, its full body and two sentences from `def.lore` or `GAME.lore[id]`: the real-world story, then the fighter in the game. `{ sort: 'last' }` files people by last name, `{ extras: true }` lists practice opponents too. Off by default; on in POTUS Kombat and Legendary Kombat.
@@ -43,8 +45,8 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | Game | Repo | Engine version |
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.15.0 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.19.0 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.19.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.20.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.20.0 |
 
 ## Controls
 

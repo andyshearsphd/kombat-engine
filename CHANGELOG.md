@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.20.0 (2026-12-11)
+
+- Character guide (`GAME.bios`): the page title is gone (the `{ title }` option no longer does anything) and the list starts at the top. The picked character's name is shown in the big headline type. Under the two sentences, a playable fighter gets SINGLE MATCH and ARCADE LADDER buttons: each picks that fighter and starts that path, the same as picking them on the fighter screen (single match goes to the opponent screen, the ladder to the ladder). Bosses and extras get no buttons. Changes POTUS Kombat and Legendary Kombat.
+
 ## 1.19.0 (2026-12-11)
 
 - Character guide (`GAME.bios`): the list and BACK button keep clear of a phone notch or camera cutout. The engine reads the safe-area insets and leaves the larger of the two (at least 22 canvas pixels) on both sides, since a phone can be turned either way. The small portrait is gone; the full body now stands much bigger on the right, every fighter shown at about the same height, with the two sentences between the list and the body. Changes POTUS Kombat and Legendary Kombat.

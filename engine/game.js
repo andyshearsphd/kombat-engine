@@ -1927,7 +1927,7 @@
   // body and two sentences: def.lore (or GAME.lore[id]) = [the real-world story, the fighter in this game]. GAME.bios = true, or
   // { extras: true } to list the single-match extras too, { title } to rename the page, { sort: 'last' } for last names.
   let bioPick = 0, bioScroll = 0, bioDrag = null;
-  const BIO_ROW = 17, BIO_LIST = { x: 4, y: 30, w: 124 };
+  const BIO_ROW = 17, BIO_LIST = { x: 4, y: 8, w: 124 };
   // 1.19: the phone's safe-area insets (a notch or camera cutout) in canvas units, read through a hidden probe
   const safeProbe = document.createElement('div');
   safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);';
@@ -1952,7 +1952,6 @@
     if (bioPick >= list.length) bioPick = 0;
     bioScroll = bioClamp(list.length);
     const o = typeof G.bios === 'object' ? G.bios : {};
-    TXT.draw(g, o.title || 'CHARACTERS', W / 2, 6, { size: 20, align: 'center', fill: 'fire' });
     // the list: a dark well with the names, the chosen one lit, clipped so it scrolls under its edges
     g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(L.x, L.y, L.w, lh); g.strokeStyle = '#6a4a20'; g.lineWidth = 1; g.strokeRect(L.x + 0.5, L.y + 0.5, L.w - 1, lh - 1);
     g.save(); g.beginPath(); g.rect(L.x, L.y, L.w, lh); g.clip();
@@ -1968,8 +1967,10 @@
     // the panel: the name, the two sentences, and the fighter standing full size on the right
     const def = list[bioPick], px = L.x + L.w + 12;
     if (def) {
-      TXT.draw(g, def.name, px, L.y - 1, { size: 13, fill: 'fire', italic: false });
-      if (def.term || def.boss) TXT.draw(g, def.term || 'BOSS', px, L.y + 15, { size: 7, fill: 'blood', italic: false, shadow: false });
+      // 1.20: the name in the big headline type (shrunk only if it would run into the fighter)
+      let ns = 20; while (ns > 12 && TXT.width(g, def.name, ns) > W - gap - 118 - px) ns -= 1;
+      TXT.draw(g, def.name, px, L.y - 3, { size: ns, fill: 'fire' });
+      if (def.term || def.boss) TXT.draw(g, def.term || 'BOSS', px, L.y + 21, { size: 7, fill: 'blood', italic: false, shadow: false });
       const bx = W - gap - 56, by = H - 30, f = { def, d: def.dk, x: bx, y: by, face: -1, t };
       g.save(); const sp = g.createRadialGradient(bx, by - 70, 6, bx, by - 60, 100); sp.addColorStop(0, 'rgba(232,220,192,0.38)'); sp.addColorStop(1, 'rgba(40,10,10,0)'); g.fillStyle = sp; g.fillRect(bx - 100, by - 190, 200, 200);
       g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.ellipse(bx, by + 1, 30, 5, 0, 0, PI * 2); g.fill();
@@ -1979,10 +1980,15 @@
       R.digi(g, f.x, f.y, gg => R.draw(gg, f, modPose(f, def.chair ? chairPose(f, PS.stance(t)) : PS.stance(t)), {}), { cache: MENU_DC.spot, key: 'bio_' + def.id + '_' + Math.round(fit * 100) });
       g.restore();
       // the two sentences fill the space between the list and the fighter; the type shrinks until both fit
-      const lore = def.lore || (G.lore && G.lore[def.id]) || [def.bio || ''], tx = px, tw = Math.max(90, bx - 62 - tx), ty = L.y + 27, th = H - 30 - ty;
+      const lore = def.lore || (G.lore && G.lore[def.id]) || [def.bio || ''], tx = px, tw = Math.max(90, bx - 62 - tx), ty = L.y + 32;
+      // 1.20: a playable fighter gets SINGLE MATCH and ARCADE LADDER buttons under the text, which pick them and start that path
+      const pk = ROSTER.FIGHTERS.findIndex(d2 => d2.id === def.id), btnY = H - 30, th = (pk >= 0 ? btnY - 6 : H - 30) - ty;
+
       let size = 9, blocks;
       for (; size >= 5.5; size -= 0.5) { blocks = lore.map(s2 => bioWrap(g, s2, size, tw)); const n = blocks.reduce((a, b) => a + b.length, 0); if (n * size * 1.32 + (blocks.length - 1) * size * 0.9 <= th) break; }
       let y = ty; blocks.forEach((ls, i) => { ls.forEach(ln => { TXT.draw(g, ln, tx, y, { size, fill: i === 0 ? 'white' : 'gold', italic: false, shadow: false }); y += size * 1.32; }); y += size * 0.9; });
+      if (pk >= 0) { const bw = Math.min(118, (tw - 6) / 2), by2 = Math.min(btnY, Math.round(y + 2)), go = m => () => { mode = m; ladder.keep = 0; sel.i = pk; SFX.music('menu'); confirmPick(); };
+        uiButton('SINGLE MATCH', tx, by2, bw, 24, go('single'), 'gold', bw < 100 ? 11 : 13); uiButton('ARCADE LADDER', tx + bw + 6, by2, bw, 24, go('ladder'), 'fire', bw < 100 ? 11 : 13); }
     }
     uiButton('BACK', L.x, H - 25, 52, 21, () => { screen = 'about'; }, 'gold', 11);
     grit();
