@@ -375,6 +375,8 @@ const RIG = (() => {
     // 1.19: the wings-only pass (drawn behind both fighters) and the body pass that skips them
     if (o.wingsOnly) { if (def.wings && !def.noArms) { drawArm(g, d, def, J.AB, true, st); if (!o.noArmF) drawArm(g, d, def, J.AF, false, st); } g.restore(); return J; }
     const noW = def.wings && o.noWings;
+    // 1.22: def.backWings(g, d, J, st) draws wings on the back, behind everything else; st.wingOpen runs 0 (folded) to 1 (spread)
+    if (def.backWings) def.backWings(g, d, J, st);
     if (def.behind) def.behind(g, d, J, st);
     if (def.chair) chair(g, d, J, st, def.chair, 'back');
     // 1.17: def.noArms leaves both arms off (a legs-only body); def.noLegs leaves both legs off (a hovering body under a skirt)

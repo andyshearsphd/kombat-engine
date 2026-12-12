@@ -1460,6 +1460,14 @@
     }
     return STANCE;
   }
+  const WING_MOVES = ['leap', 'rise', 'wallrun', 'fly', 'hover', 'dive', 'burrow'];
+  function wingOpenOf(f, dt) {
+    if (!f.def.backWings) return 0;
+    if (f.state === 'script') return f.st2.wingOpen || 0;
+    const m = f.move, open = f.state === 'jump' || f.state === 'air' || f.state === 'win' || (f.state === 'attack' && m && (m.air || m.airborne || (f.def.wingMoves || WING_MOVES).includes(m.kind)));
+    f.wingOpen = (f.wingOpen || 0) + ((open ? 1 : 0) - (f.wingOpen || 0)) * Math.min(1, dt * 10);
+    return f.wingOpen;
+  }
   function updatePose(f, dt) {
     let tgt = targetPose(f);
     if (f.def.chair) tgt = chairPose(f, tgt);
@@ -1478,6 +1486,8 @@
     f.pose = R.lerp(f.d, f.pose, tr, rate);
     f.st2 = Object.assign(f.st2 || {}, {
       // 1.19: a projectile special now reports st.move 'proj' and the special's name, so hand hooks can draw the weapon that fires it
+      // 1.22: wingOpen eases toward 1 in the air, in the win pose and in flying moves, toward 0 otherwise (for def.backWings)
+      wingOpen: wingOpenOf(f, dt),
       move: f.state === 'attack' && f.move ? (f.move.kind || (f.move.spawn ? 'proj' : null)) : null, mname: f.state === 'attack' && f.move ? (f.move.name || (f.move.spawn ? f.projName : null)) : null,
       // 1.21: limb is the striking limb of the move ('handFx', 'toeF' and so on), mts its timing [startup, active, recovery]
       limb: f.state === 'attack' && f.move ? f.move.limb || null : null, mts: f.state === 'attack' && f.move ? f.move.t : null,

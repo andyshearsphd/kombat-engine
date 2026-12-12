@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.22.0** adds `backWings`: wings on the back of a fighter that also has arms, folded while fighting and spread in the air, in flying moves and the win pose.
+
 **1.21.0** adds `GAME.autoAim` (strikes and shots aim at a foe of a different height), `GAME.projScale`, a projectile's `from` joint, the `weapon` fighter field and `st.limb` / `st.mts` for hand hooks.
 
 **1.20.0** reworks the character guide: no page title, the name in headline type, and SINGLE MATCH and ARCADE LADDER buttons under a playable fighter's text that start a game with them.
@@ -47,8 +49,8 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | Game | Repo | Engine version |
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.15.0 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.21.0 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.21.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.22.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.22.0 |
 
 ## Controls
 
@@ -176,6 +178,7 @@ Specials and fatalities:
 | `fatals: [{ id, name }]` | Up to three fatalities (slots DOWN, DOWN + PUNCH; FORWARD, FORWARD + KICK; BACK, BACK + PUNCH). The 1.0 fields `fatal` and `alt` still work |
 | `throw` | `suplex` (default), `hip`, `shoulder` or `spin` |
 | `chair: true` or `{ metal, tire, plate, spikes }` | Fights seated in an armored wheelchair: seated poses, chair ram for kicks, roll-over stomp, no wall run |
+| `backWings(g, d, J, st)` | 1.22: wings drawn behind everything; `st.wingOpen` runs 0 (folded) to 1 (spread). `wingMoves: [kinds]` picks which moves open them |
 | `weapon: { reach }` | 1.21: a weapon always in the front hand; every punch comes from that hand and reaches `reach` farther |
 | `wingsBehind: true` | 1.19: with `wings`, both wings are drawn behind both fighters, so they never cover either body or the hits landing |
 | `poseMod(pose, f, state)` | 1.17: rewrites any pose before it is used, for a body that moves differently (Legendary Kombat's four-legged fighters drop to all fours for idle, walk, crouch and block, and rear up for everything else) |

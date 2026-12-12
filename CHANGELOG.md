@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.0 (2026-12-11)
+
+- Fighter field `backWings(g, d, J, st)`: wings that grow from the back, drawn behind everything else, for a fighter that also has arms. `st.wingOpen` eases from 0 (folded) to 1 (spread) in the air, in the win pose and in flying moves (`leap`, `rise`, `wallrun`, `fly`, `hover`, `dive`, `burrow`, or the fighter's own `wingMoves` list); a fatality script can set `st2.wingOpen` itself. Off unless a fighter uses it. Used by Legendary Kombat's Jersey Devil.
+
 ## 1.21.0 (2026-12-11)
 
 - `GAME.autoAim` (default false): fighters of different heights can hit each other. A punch or kick that would pass over or under the foe's standing body turns at the shoulder or hip toward the nearest part of it, both on screen and in the hit check. Strikes that already land somewhere on the body are left as they were, so a small fighter keeps full reach against a big one. Straight shots settle at the foe's body height, scaled from the thrower's own height and always high enough that ducking clears them. Lobs pick the throw that comes down through the foe's chest. Aim uses the foe's standing height, so ducking still slips high strikes.
