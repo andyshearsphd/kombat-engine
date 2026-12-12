@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.21.0 (2026-12-11)
+
+- `GAME.autoAim` (default false): fighters of different heights can hit each other. A punch or kick that would pass over or under the foe's standing body turns at the shoulder or hip toward the nearest part of it, both on screen and in the hit check. Strikes that already land somewhere on the body are left as they were, so a small fighter keeps full reach against a big one. Straight shots settle at the foe's body height, scaled from the thrower's own height and always high enough that ducking clears them. Lobs pick the throw that comes down through the foe's chest. Aim uses the foe's standing height, so ducking still slips high strikes.
+- `GAME.projScale` (default 1): draws thrown things bigger and makes their hit size match.
+- Projectile option `from: '<joint>'` ('head', 'handF' and so on): the shot leaves from that joint, such as glowing eyes.
+- Fighter field `weapon: { reach }`: a weapon always in the front hand. Every punch comes from that hand, and the strike reaches `reach` farther.
+- Hand hooks get `st.limb` (the striking limb of the move) and `st.mts` (its startup, active and recovery times) alongside `st.mt`, so a weapon can swing in time with a punch.
+- Test hook: `MK.startMove`.
+- Turned on in Legendary Kombat only. Legendary no longer uses `wingsBehind`; the option stays for any game that wants it.
+
 ## 1.20.0 (2026-12-11)
 
 - Character guide (`GAME.bios`): the page title is gone (the `{ title }` option no longer does anything) and the list starts at the top. The picked character's name is shown in the big headline type. Under the two sentences, a playable fighter gets SINGLE MATCH and ARCADE LADDER buttons: each picks that fighter and starts that path, the same as picking them on the fighter screen (single match goes to the opponent screen, the ladder to the ladder). Bosses and extras get no buttons. Changes POTUS Kombat and Legendary Kombat.

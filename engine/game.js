@@ -705,7 +705,8 @@
       if (f.def.kickOnly) { startMove(f, F || B ? MV.round : MV.kick); return; }
       if ((F || B) && Math.abs(o.x - f.x) < 44 * f.d.k && grounded(o) && !invuln(o) && o.state !== 'dizzy') { startMove(f, F ? MV.grab : MV.wad); return; }
       f.jabAlt = game.time - (f.lastJab || 0) < 0.5 ? 1 - f.jabAlt : 0; f.lastJab = game.time;
-      startMove(f, f.jabAlt ? MV.jab2 : MV.jab); return;
+      // 1.21: def.weapon (a weapon always in the front hand): every punch is a swing of that hand
+      startMove(f, f.jabAlt && !f.def.weapon ? MV.jab2 : MV.jab); return;
     }
     if (c.K) {
       if (!f.def.noMatrix && motion(f, ['B', 'B'], 0.9)) { f.hist = []; startWallrun(f); return; }
@@ -1145,12 +1146,45 @@
   }
   const BRAWL_FIN = { dmg: 10, box: [0, 52, 30, 116], fx: 'knock', vy: -340, vx: 560, spin: 0, snd: 'big', nocap: 1 };
   const FLURRY_FIN = { dmg: 6, box: [0, 50, 30, 112], fx: 'knock', vy: -300, vx: 250, spin: 0, snd: 'big', paper: 1, nocap: 1 };
+  // ---------- 1.21 automatic aim (GAME.autoAim) ----------
+  // A strike that would miss the foe's standing body over or under it is turned toward it (standing height, so ducking
+  // still slips high strikes). The arm or leg turns about its shoulder or hip to get there.
+  const AIM_KEY = { handFx: 'aF', handF: 'aF', handBx: 'aB', handB: 'aB', toeF: 'lF' };
+  function strikePose(f, m) { return m.keys ? R.track(f.d, m.keys, m.t[0] + m.t[1] * 0.5) : m.pose || null; }
+  function aimMove(f) {
+    const m = f.move, o = f === p1 ? p2 : p1;
+    f.aim = null;
+    if (f.state !== 'attack' || !m || !m.limb || m.air || !AIM_KEY[m.limb] || !o || f.def.chair || f.y < FLOOR - 1) return;
+    const sp0 = strikePose(f, m); if (!sp0) return;
+    const pose = R.resolve(f.d, f.def.poseMod ? f.def.poseMod(sp0, f, 'attack') : sp0); if (pose.rot) return;
+    const key = AIM_KEY[m.limb], J = R.solve(f.d, pose);
+    const root = key === 'lF' ? J.hip : key === 'aF' ? J.AF.s0 : J.AB.s0, tipW = R.jointWorld(f, pose, m.limb);
+    const tip = [(tipW[0] - f.x) * f.face, tipW[1] - f.y];
+    const hF = hurtH(f), hO = o.def.chair ? hurtH(o) : (o.d.thigh + o.d.shin) * 0.96 + o.d.torso + o.d.neck + 16 * o.d.k;
+    // a strike that already lands somewhere on the foe's standing body is left alone; one that would pass over or under is turned
+    // to the nearest part of the body, scaled from where it would hit a foe of the attacker's own height
+    const h0 = -tip[1]; if (h0 >= hO * 0.1 && h0 <= hO * 0.9) return;
+    const want = clamp(h0 * hO / hF, hO * 0.1, hO * 0.9), ty = -want;   // height above the floor, as a local y
+    const dx = tip[0] - root[0], dy = tip[1] - root[1], L = Math.hypot(dx, dy);
+    const dy2 = clamp(ty - root[1], -L * 0.97, L * 0.97);
+    const a0 = Math.atan2(dx, dy), a1 = Math.atan2(Math.sqrt(L * L - dy2 * dy2) * Math.sign(dx || 1), dy2);
+    const d = clamp(a1 - a0, -1.1, 1.1);
+    if (Math.abs(d) > 0.02) f.aim = { key, d };
+  }
+  function aimPose(f, p) {
+    const q = R.resolve(f.d, p), a = f.aim, v = q[a.key];
+    if (!v) return q;
+    return Object.assign({}, q, { [a.key]: [v[0] + a.d, v[1]] });
+  }
   // body targets for contact checks, built from the defender's current pose
   const TGT = [['head', 10], ['chest', 12], ['belly', 12], ['hip', 11], ['kneeF', 7], ['kneeB', 7], ['footF', 6], ['footB', 6]];
   function contact(f, o, m) {
-    const pose = m.keys ? R.track(f.d, m.keys, f.mt) : m.pose || f.pose;
-    const sp = R.jointWorld(f, pose, m.limb), k = f.d.k, ok = o.d.k;
+    let pose = m.keys ? R.track(f.d, m.keys, f.mt) : m.pose || f.pose;
+    if (f.aim && (m.keys || m.pose)) pose = aimPose(f, pose);
+    let sp = R.jointWorld(f, pose, m.limb); const k = f.d.k, ok = o.d.k;
     const base = R.jointWorld(f, pose, m.limb === 'toeF' ? 'kneeF' : m.limb === 'handBx' ? 'elbowB' : 'elbowF');
+    // 1.21: def.weapon.reach lengthens a punch by the weapon in that hand
+    if (f.def.weapon && m.limb === 'handFx' && f.def.weapon.reach) { const dx = sp[0] - base[0], dy = sp[1] - base[1], l = Math.hypot(dx, dy) || 1; sp = [sp[0] + dx / l * f.def.weapon.reach * k, sp[1] + dy / l * f.def.weapon.reach * k]; }
     let best = null, bd = 1e9;
     const vx = sp[0] - base[0], vy = sp[1] - base[1], vl = vx * vx + vy * vy || 1;
     for (const [j, r] of TGT) {
@@ -1200,6 +1234,8 @@
     const sp = (f.curSp && f.curSp.kind === 'proj' && f.curSp.proj) || f.def.proj, kind = sp.kind, k = f.d.k;
     const base = { o: f, kind, x: f.x + f.face * 32 * k, y: FLOOR - 78 * k, vx: f.face * 270, vy: 0, t: 0, w: 12, h: 10, dmg: 9, grav: 0 };
     const C = G.projectiles[kind];
+    // 1.21: C.from names a joint ('head', 'handF'...) the projectile leaves from, such as glowing eyes
+    if (C && C.from) { const j = R.jointWorld(f, f.pose, C.from); base.x = j[0] + f.face * 4 * k; base.y = j[1]; }
     if (C) { spawnCustom(f, sp, C, base); return; }
     SFX.proj();
     const list = [];
@@ -1220,20 +1256,37 @@
     else if (kind === 'teeth') { for (const v of [-55, 0, 55]) list.push(Object.assign({}, base, { vy: v, vx: f.face * 320, dmg: 4, w: 6, h: 5 })); }
     else if (kind === 'poop') list.push(Object.assign(base, { y: FLOOR - 52, vy: -120, grav: 300, vx: f.face * 250 }));
     else list.push(base);
-    for (const p of list) projs.push(p);
+    for (const p of list) { projFit(p, f, f === p1 ? p2 : p1); projs.push(p); }
     f.projOut = 1.4;
+  }
+  // 1.21: GAME.projScale draws thrown things bigger (hit size too). GAME.autoAim sends a straight shot at the foe's
+  // body: the height it would hit a foe of the thrower's own height, scaled to the foe, kept high enough that ducking clears it
+  function projFit(p, f, o) {
+    const ps = G.projScale || 1; if (ps !== 1) { p.w *= ps; p.h *= ps; p.ps = ps; }
+    if (!G.autoAim || !o || p.low || p.sky || p.spread || (p.C && (p.C.sky || p.C.noAim || p.C.spread || p.C.boomerang && p.grav))) return;
+    const hF = hurtH(f), hO = (o.def.chair ? hurtH(o) : (o.d.thigh + o.d.shin) * 0.96 + o.d.torso + o.d.neck + 16 * o.d.k);
+    if (p.grav) {
+      // a lob: pick the upward throw that comes down through the foe's chest where they stand now
+      const dx = Math.abs(o.x - p.x), sp = Math.abs(p.vx); if (!sp || dx < 20) return;
+      const t = dx / sp, yT = o.y - hO * 0.6, vy = (yT - p.y - 0.5 * p.grav * t * t) / t;
+      if (vy > -900 && vy < 300) p.vy = vy;
+      return;
+    }
+    if (p.vy) return;
+    const want = clamp((FLOOR - p.y) * hO / hF, hO * 0.62 + p.h + 3, hO * 0.95);
+    p.aimY = FLOOR - want;
   }
   // game-defined projectiles: GAME.projectiles[kind] = { speed, vy, grav, dmg, w, h, y, low, trip, blind, slow, push, launch: [vx, vy], fx,
   //   life, bounce, spread: [vy...], burst: { n, gap }, sky: { count, spread, delay, gap, speed }, boomerang, fire, ghost, cool, sfx, hitSfx, word, draw(g, p, s, t) }
   function spawnCustom(f, sp, C, base) {
     const o = f === p1 ? p2 : p1, k = f.d.k, list = [];
     const one = x => Object.assign({}, base, { C, vx: f.face * (C.speed != null ? C.speed : 270), vy: C.vy || 0, grav: C.grav || 0, dmg: C.dmg != null ? C.dmg : 9, w: C.w || 10, h: C.h || 8,
-      y: C.y != null ? FLOOR - C.y * k : base.y, low: C.low ? 1 : 0, trip: C.trip, blind: C.blind, slow: C.slow, push: C.push, life: C.life, delay: 0 }, x);
+      y: C.y != null && !C.from ? FLOOR - C.y * k : base.y, low: C.low ? 1 : 0, trip: C.trip, blind: C.blind, slow: C.slow, push: C.push, life: C.life, delay: 0 }, x);
     if (C.sky) { const n = C.sky.count || 1; for (let i = 0; i < n; i++) list.push(one({ x: o.x + (i - (n - 1) / 2) * (C.sky.spread || 44) + rnd(-10, 10), y: -30, vx: 0, vy: C.sky.speed || 560, grav: 0, delay: (C.sky.delay != null ? C.sky.delay : 0.35) + i * (C.sky.gap || 0.16), sky: 1 })); }
-    else if (C.spread) for (const v of C.spread) list.push(one({ vy: v }));
+    else if (C.spread) for (const v of C.spread) list.push(one({ vy: v, spread: 1 }));
     else if (C.burst) for (let i = 0; i < C.burst.n; i++) list.push(one({ delay: i * C.burst.gap, vy: C.burst.jitter ? rnd(-C.burst.jitter, C.burst.jitter) : (C.vy || 0) }));
     else list.push(one({}));
-    for (const p of list) projs.push(p);
+    for (const p of list) { projFit(p, f, o); projs.push(p); }
     if (C.sfx && SFX[C.sfx]) SFX[C.sfx](); else SFX.proj();
     f.projOut = C.cool || 1.4;
   }
@@ -1252,6 +1305,7 @@
       // 1.10: linger: n keeps a projectile on screen n seconds after it hits or lands (a beam that holds on its target)
       if (p.dieAt != null) { if (p.t >= p.dieAt) p.dead = true; continue; }
       p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.aimY != null) p.y += (p.aimY - p.y) * Math.min(1, dt * 9);
       if (p.y > FLOOR - 4 && p.grav) { p.y = FLOOR - 4; p.vy = -Math.abs(p.vy) * (p.C && p.C.bounce != null ? p.C.bounce : 0.4); }
       if (p.C) {
         if (p.C.fire && Math.random() < 0.8) FX.fire(p.x - Math.sign(p.vx || 1) * 4, p.y, 1, 0.6);
@@ -1301,9 +1355,9 @@
     if (p.delay > 0) { if (p.sky && p.C.warn !== false) { g.fillStyle = `rgba(255,40,20,${0.3 + Math.sin(game.time * 30) * 0.2})`; g.beginPath(); g.ellipse(p.x, FLOOR, 12, 3, 0, 0, PI * 2); g.fill(); } return; }
     if (p.C) {
       if (p.C.ghost) { drawSil(g, p.o, p.x, FLOOR, s, PS.rush(t * 22), p.C.ghost === true ? '#30ff80' : p.C.ghost, 0.55); return; }
-      g.save(); g.translate(p.x, p.y); if (p.C.draw) p.C.draw(g, p, s, t, R); g.restore(); return;
+      g.save(); g.translate(p.x, p.y); if (p.ps) g.scale(p.ps, p.ps); if (p.C.draw) p.C.draw(g, p, s, t, R); g.restore(); return;
     }
-    g.save(); g.translate(p.x, p.y); g.scale(1.4, 1.4);
+    g.save(); g.translate(p.x, p.y); g.scale(1.4 * (p.ps || 1), 1.4 * (p.ps || 1));
     switch (p.kind) {
       case 'poop': R.ball(g, 0, 3, 5, '#5a3a1a'); R.ball(g, 0, -1, 4, '#6a4422'); R.ball(g, 0.5, -4.5, 2.5, '#7a5028'); g.fillStyle = 'rgba(120,140,40,0.6)'; for (let i = 0; i < 3; i++) g.fillRect(-s * (6 + i * 4), -6 + Math.sin(t * 20 + i) * 3, 2, 2); break;
       case 'knife': g.rotate(t * 22 * s); R.poly(g, [[-8, -1.5], [8, 0], [-8, 1.5]], '#d8dce4'); g.fillStyle = '#6a4a2a'; g.fillRect(-11, -1.6, 4, 3.2); break;
@@ -1411,6 +1465,8 @@
     if (f.def.chair) tgt = chairPose(f, tgt);
     // 1.17: def.poseMod(pose, f, state) rewrites any pose (four-legged fighters drop to all fours, for one)
     if (f.def.poseMod) tgt = f.def.poseMod(tgt, f, f.state);
+    // 1.21: GAME.autoAim turns the striking arm or leg toward the foe
+    if (G.autoAim) { aimMove(f); if (f.aim) tgt = aimPose(f, tgt); }
     const fast = f.state === 'air' || f.state === 'held' || f.state === 'script' || f.state === 'jump' || f.state === 'hit';
     const snap = f.snapPose || (f.state === 'attack' && f.move && (f.move.keys || f.move.kind === 'flurry' || f.move.kind === 'wallrun')) || f.state === 'air' || (f.state === 'jump' && f.airAtk === MV.hang);
     const rate = snap ? 1 : Math.min(1, dt * (fast ? 40 : 24));
@@ -1423,6 +1479,8 @@
     f.st2 = Object.assign(f.st2 || {}, {
       // 1.19: a projectile special now reports st.move 'proj' and the special's name, so hand hooks can draw the weapon that fires it
       move: f.state === 'attack' && f.move ? (f.move.kind || (f.move.spawn ? 'proj' : null)) : null, mname: f.state === 'attack' && f.move ? (f.move.name || (f.move.spawn ? f.projName : null)) : null,
+      // 1.21: limb is the striking limb of the move ('handFx', 'toeF' and so on), mts its timing [startup, active, recovery]
+      limb: f.state === 'attack' && f.move ? f.move.limb || null : null, mts: f.state === 'attack' && f.move ? f.move.t : null,
       mt: f.mt, wheel: f.x / (f.d.shin * 0.55), slow: f.slowT > 0, wounds: f.st2.wounds || [],
       t: f.t, dead: f.dead && f.state !== 'script' ? true : f.st2.dead, hurt: ['hit', 'air', 'down'].includes(f.state) && !f.dead,
       claws: f.state === 'attack', axe: f.state === 'script' ? f.st2.axe : false,
@@ -2404,7 +2462,7 @@
   TXT.ready.then(() => { last = performance.now(); requestAnimationFrame(frame); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') paused = true; });
 
-  window.MK = { game, ladder, sel, get p1() { return p1; }, get p2() { return p2; }, get screen() { return screen; }, set screen(v) { screen = v; }, startMatch, newLadder, startFatality, startSpecial, PS, MV,
+  window.MK = { game, ladder, sel, get p1() { return p1; }, get p2() { return p2; }, get screen() { return screen; }, set screen(v) { screen = v; }, startMatch, newLadder, startFatality, startSpecial, startMove, PS, MV,
     set paused(v) { paused = v; }, get cam() { return cam; }, set cam(v) { cam = v; }, act, applyHit, contact, tryHit, projs: () => projs, startDemo, popin, get diff() { return diff; } };
   if (AUTO) setTimeout(() => { const q = new URLSearchParams(location.search); ladder.pick = +(q.get('p') || 0); newLadder(); if (q.get('o')) { const o = ROSTER.ALL[q.get('o')]; ladder.opps[0] = o; } if (q.get('s')) ladder.stages[0] = q.get('s'); startMatch(); }, 600);
 })();
