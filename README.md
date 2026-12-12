@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.23.0** adds `aiStyle: { dummy: true }` for a practice dummy that never fights back.
+
 **1.22.0** adds `backWings`: wings on the back of a fighter that also has arms, folded while fighting and spread in the air, in flying moves and the win pose.
 
 **1.21.0** adds `GAME.autoAim` (strikes and shots aim at a foe of a different height), `GAME.projScale`, a projectile's `from` joint, the `weapon` fighter field and `st.limb` / `st.mts` for hand hooks.
@@ -50,7 +52,7 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.15.0 |
 | POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.22.0 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.22.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.23.0 |
 
 ## Controls
 
@@ -154,7 +156,7 @@ Optional fields the engine reads from a fighter:
 | `ladderOnly: true` | Left out of single match (the final boss) |
 | `plainFinish: true` | A boss who gets a normal FINISH HIM instead of a death script |
 | `cpuLvl: n` | Fixed CPU skill, 0 to 1 |
-| `aiStyle: { noBlock, quips: [...], taunt: chance }` | CPU quirks |
+| `aiStyle: { noBlock, quips: [...], taunt: chance, dummy }` | CPU quirks; `dummy: true` (1.23) never moves, attacks or blocks |
 | `sp2Mod: { ... }` | Extra fields merged into the second special (`dmg`, `quake`, `fire`) |
 | `fireTrail: true` | Flames while leaping |
 | `feathers: '#color'` | Feathers fly off when hit |

@@ -739,6 +739,8 @@
   function ai(f, o, dt) {
     const c = f.cpu, lv = c.lvl;
     const out = { tok: 'N', P: false, K: false, B: false };
+    // 1.23: aiStyle.dummy, a practice dummy: never moves, attacks or blocks, just stands and takes it
+    if ((f.def.aiStyle || {}).dummy) return out;
     const dx = o.x - f.x, dist = Math.abs(dx);
     const fwd = Math.sign(dx) * f.face >= 0 ? 'F' : 'B';
     if (game.phase === 'finish' && game.winner === f) {

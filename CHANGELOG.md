@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.23.0 (2026-12-12)
+
+- `aiStyle: { dummy: true }` (fighter field): the computer never moves, attacks or blocks with that fighter; it just stands there and takes it. For practice opponents. Used by Legendary Kombat's practice opponent.
+
 ## 1.22.0 (2026-12-11)
 
 - Fighter field `backWings(g, d, J, st)`: wings that grow from the back, drawn behind everything else, for a fighter that also has arms. `st.wingOpen` eases from 0 (folded) to 1 (spread) in the air, in the win pose and in flying moves (`leap`, `rise`, `wallrun`, `fly`, `hover`, `dive`, `burrow`, or the fighter's own `wingMoves` list); a fatality script can set `st2.wingOpen` itself. Off unless a fighter uses it. Used by Legendary Kombat's Jersey Devil.
