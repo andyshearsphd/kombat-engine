@@ -1238,6 +1238,8 @@
     const facing = Math.sign(f.x - o.x) === o.face || Math.abs(f.x - o.x) < 3;
     const blocked = (o.state === 'block' || o.state === 'cblock') && facing && !(m.low && o.state === 'block' && false);
     applyHit(f, o, m, blocked, cx, cy);
+    // 1.25: mod.onHit(f, o, x, y, blocked) runs when a special's hit lands (a chair shattering, a bottle breaking)
+    if (m.onHit) m.onHit(f, o, cx, cy, blocked);
     if (!blocked && (m.kind === 'flurry' || m.paper)) { const w = o.st2.wounds || (o.st2.wounds = []); if (w.length < 24) w.push({ j: pick(['head', 'chest', 'chest', 'belly', 'armF']), dx: rnd(-4, 8), dy: rnd(-6, 6), r: 0.9, a: rnd(0, 3), drip: rnd(3, 8) }); FX.spark(cx, cy, '#fffbe8', 4); }
     if (m.kind === 'rush' || m.kind === 'roll' || m.kind === 'slide') { f.mt = m.t[0] + m.t[1]; f.vx = -f.face * 60; }
   }
@@ -1521,7 +1523,9 @@
       wingOpen: wingOpenOf(f, dt),
       move: f.state === 'attack' && f.move ? (f.move.kind || (f.move.spawn ? 'proj' : null)) : null, mname: f.state === 'attack' && f.move ? (f.move.name || (f.move.spawn ? f.projName : null)) : null,
       // 1.21: limb is the striking limb of the move ('handFx', 'toeF' and so on), mts its timing [startup, active, recovery]
-      limb: f.state === 'attack' && f.move ? f.move.limb || null : null, mts: f.state === 'attack' && f.move ? f.move.t : null,
+      limb: f.state === 'attack' && f.move ? f.move.limb || null : null,
+      // 1.25: hitDone is true once this move's hit has landed
+      hitDone: f.state === 'attack' && !!f.hitDone, mts: f.state === 'attack' && f.move ? f.move.t : null,
       mt: f.mt, wheel: f.x / (f.d.shin * 0.55), slow: f.slowT > 0, wounds: f.st2.wounds || [],
       t: f.t, dead: f.dead && f.state !== 'script' ? true : f.st2.dead, hurt: ['hit', 'air', 'down'].includes(f.state) && !f.dead,
       claws: f.state === 'attack', axe: f.state === 'script' ? f.st2.axe : false,

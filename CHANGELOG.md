@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.0 (2026-12-13)
+
+- Special move field `mod.onHit(f, o, x, y, blocked)`: runs when that special's hit lands, for things like a chair shattering on the foe. Off unless a fighter uses it.
+- `st.hitDone` for hand and body hooks: true once the current move's hit has landed, so a hook can stop drawing a prop that broke. Used by Legendary Kombat's Calamity Jane.
+
 ## 1.24.0 (2026-12-13)
 
 - Fix (all games): a held DOWN now counts until it is let go, so crouching for a while before rolling to forward or back still reads as DOWN, FORWARD or DOWN, BACK. Other directions keep their timing, so a long walk forward never becomes a double tap. Changes Muncie Kombat (when synced), POTUS Kombat and Legendary Kombat.
