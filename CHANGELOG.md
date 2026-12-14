@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.24.0 (2026-12-13)
+
+- Fix (all games): a held DOWN now counts until it is let go, so crouching for a while before rolling to forward or back still reads as DOWN, FORWARD or DOWN, BACK. Other directions keep their timing, so a long walk forward never becomes a double tap. Changes Muncie Kombat (when synced), POTUS Kombat and Legendary Kombat.
+- Fix (games with `autoAim`): an aimed punch or kick also lands wherever the plain one would have, so aiming never costs reach (Bigfoot's uppercut on the Jackalope).
+- Projectile options: `wave: true` (or `'r,g,b'`) draws the shared sound-wave look for shouts, howls and whistles; `hitscan: true` is a sure shot that jumping or ducking can't escape (blocking still works); `track: true` makes a falling sky shot follow the foe; `preDraw(g, p, u)` draws a sky shot on its way up before it falls.
+- `GAME.cloudScale` (default 1): mist and smoke specials spread farther and reach farther.
+- New sounds: `howlShort` (a shorter wolf howl), `steamWhistle`, `whippoorwill`, `whistleToots` (a three-chime steam whistle), `railRoll` (cars rolling over rail joints), `coupler` (knuckle couplers locking) and `diesel` (an old diesel engine).
+
 ## 1.23.0 (2026-12-12)
 
 - `aiStyle: { dummy: true }` (fighter field): the computer never moves, attacks or blocks with that fighter; it just stands there and takes it. For practice opponents. Used by Legendary Kombat's practice opponent.

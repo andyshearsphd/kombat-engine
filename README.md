@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.24.0** fixes DOWN-first motions after a long crouch (all games), keeps an aimed strike's full reach, and adds sound-wave, sure-shot and tracking projectiles, `GAME.cloudScale` and new steam-whistle, rail and diesel sounds.
+
 **1.23.0** adds `aiStyle: { dummy: true }` for a practice dummy that never fights back.
 
 **1.22.0** adds `backWings`: wings on the back of a fighter that also has arms, folded while fighting and spread in the air, in flying moves and the win pose.
@@ -51,8 +53,8 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | Game | Repo | Engine version |
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.15.0 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.22.0 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.23.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.24.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.24.0 |
 
 ## Controls
 
@@ -247,6 +249,7 @@ Every setting is optional. The full list with defaults is at the top of `engine/
 
 ```js
 window.GAME = {
+  cloudScale: 1.7,                         // 1.24: mist and smoke specials reach this much farther
   autoAim: true,                           // 1.21: punches, kicks and shots aim at a foe of a different height
   projScale: 1.25,                         // 1.21: thrown things drawn (and hit) this much bigger
   // titles and screens

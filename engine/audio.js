@@ -26,21 +26,55 @@ const SFX = (() => {
   }
   // a real wolf howl. A breathy voice scoops up an octave, holds with a slow wobble, then sags away;
   // a quieter upper voice and a little breath noise ride along.
-  function wolfHowl(delay = 0) {
+  function wolfHowl(delay = 0, len = 2.3) {
     if (!ac || muted) return;
-    const t = now() + delay, D = 2.3;
+    // 1.24: len shortens the howl (every step of the curve scales with it); 2.3 s is the full howl
+    const t0 = now() + delay, D = len, q = len / 2.3, t = t0;
     const voice = (base, type, vol, det) => {
       const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter(), lfo = ac.createOscillator(), lg = ac.createGain();
       o.type = type; o.detune.value = det; lp.type = 'lowpass'; lp.frequency.value = 1800; lp.Q.value = 0.7;
       const fq = o.frequency;
-      fq.setValueAtTime(base * 0.62, t); fq.exponentialRampToValueAtTime(base * 1.18, t + 0.45);
-      fq.linearRampToValueAtTime(base * 1.22, t + 1.3); fq.exponentialRampToValueAtTime(base * 0.86, t + 2.0); fq.exponentialRampToValueAtTime(base * 0.62, t + D);
-      lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(base * 0.025, t + 0.7); lfo.connect(lg); lg.connect(fq);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.25); g.gain.setValueAtTime(vol, t + 1.5); g.gain.exponentialRampToValueAtTime(0.001, t + D);
+      fq.setValueAtTime(base * 0.62, t); fq.exponentialRampToValueAtTime(base * 1.18, t + 0.45 * q);
+      fq.linearRampToValueAtTime(base * 1.22, t + 1.3 * q); fq.exponentialRampToValueAtTime(base * 0.86, t + 2.0 * q); fq.exponentialRampToValueAtTime(base * 0.62, t + D);
+      lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(base * 0.025, t + 0.7 * q); lfo.connect(lg); lg.connect(fq);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.25 * q); g.gain.setValueAtTime(vol, t + 1.5 * q); g.gain.exponentialRampToValueAtTime(0.001, t + D);
       o.connect(lp); lp.connect(g); g.connect(master); o.start(t); lfo.start(t); o.stop(t + D + 0.05); lfo.stop(t + D + 0.05);
     };
     voice(420, 'triangle', 0.32, 0); voice(420, 'sawtooth', 0.05, 7); voice(840, 'sine', 0.07, -5);
     noise(D, 0.05, 1200, 2, 'bandpass', delay, 0.2, 700);
+  }
+  // 1.24: a steam locomotive whistle. Three chime pipes sounding a chord through breathy, band-limited reeds, with a burst of
+  // steam noise; the pitch scoops up as the valve opens and sags as it closes. notes: [[start, length, pitch], ...] lets one
+  // call play a pattern (Casey Jones's whippoorwill call), each note a valve pull.
+  function steamWhistle(notes = [[0, 1.2, 1]], delay = 0) {
+    if (!ac || muted) return;
+    const chord = [277, 330, 415], t0 = now() + delay;
+    for (const [st, len, pm] of notes) {
+      const t = t0 + st;
+      for (let i = 0; i < chord.length; i++) {
+        const f0 = chord[i] * pm, o = ac.createOscillator(), bp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+        o.type = 'sawtooth'; o.detune.value = (i - 1) * 6;
+        o.frequency.setValueAtTime(f0 * 0.9, t); o.frequency.exponentialRampToValueAtTime(f0, t + 0.12); o.frequency.setValueAtTime(f0, t + len - 0.15); o.frequency.exponentialRampToValueAtTime(f0 * 0.93, t + len);
+        bp.type = 'bandpass'; bp.frequency.value = f0 * 2; bp.Q.value = 1.4; lp.type = 'lowpass'; lp.frequency.value = 2600;
+        lfo.frequency.value = 6 + i; lg.gain.value = f0 * 0.006; lfo.connect(lg); lg.connect(o.frequency);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + 0.08); g.gain.setValueAtTime(0.1, t + len - 0.12); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+        o.connect(bp); bp.connect(lp); lp.connect(g); g.connect(master); o.start(t); lfo.start(t); o.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
+      }
+      noise(len, 0.09, 1900, 1.2, 'bandpass', st + delay, 0.05); noise(0.25, 0.12, 900, 0.8, 'bandpass', st + delay, 0.01);
+    }
+  }
+  // 1.24: rail cars rolling together: a low iron rumble with the clack-clack of wheels over rail joints, closing faster
+  function railRoll(dur = 1.6, delay = 0) {
+    if (!ac || muted) return;
+    noise(dur, 0.22, 140, 0.8, 'lowpass', delay, 0.3); noise(dur, 0.06, 2400, 6, 'bandpass', delay, 0.4, 3200);
+    let tt = 0, gap = 0.34; while (tt < dur - 0.05) { for (const d of [0, 0.07]) { noise(0.05, 0.28, 700, 2, 'bandpass', delay + tt + d); tone(110, 0.06, 'triangle', 0.12, -30, delay + tt + d); } tt += gap; gap = Math.max(0.16, gap * 0.88); }
+  }
+  // 1.24: two knuckle couplers locking: one deep, heavy iron clank with a ringing metal tail
+  function coupler(delay = 0) {
+    if (!ac || muted) return;
+    tone(72, 0.5, 'triangle', 0.4, -20, delay); tone(144, 0.3, 'square', 0.08, -40, delay);
+    for (const [f, v, d] of [[311, 0.12, 0.6], [467, 0.09, 0.5], [823, 0.06, 0.4], [1190, 0.04, 0.3]]) tone(f, d, 'triangle', v, -f * 0.04, delay);
+    noise(0.12, 0.45, 600, 0.9, 'lowpass', delay); noise(0.05, 0.3, 3000, 1, 'bandpass', delay);
   }
   let noiseBuf = null;
   function noise(dur, vol = 0.3, f0 = 1000, q = 1, type = 'bandpass', delay = 0, attack = 0.004, f1 = 0) {
@@ -295,6 +329,13 @@ const SFX = (() => {
     gulp: () => { tone(180, 0.25, 'sine', 0.4, -140); tone(120, 0.2, 'sine', 0.3, -60, 0.18); },
     fart: () => { tone(70, 0.6, 'sawtooth', 0.35, -25); tone(84, 0.6, 'square', 0.12, -30); noise(0.5, 0.3, 200, 2, 'bandpass'); },
     howl: () => wolfHowl(),
+    howlShort: () => wolfHowl(0, 0.9),
+    steamWhistle: () => steamWhistle(),
+    whippoorwill: () => steamWhistle([[0, 0.28, 1], [0.32, 0.2, 0.84], [0.56, 0.6, 1.06]]),
+    whistleToots: () => steamWhistle([[0, 0.35, 1], [0.5, 0.45, 1]]),
+    railRoll: () => railRoll(),
+    diesel: (d = 2) => { for (let t = 0; t < d; t += 0.085) { tone(55 + (t * 7 % 3), 0.07, 'square', 0.07, -10, t); noise(0.05, 0.08, 300, 1, 'lowpass', t); } },
+    coupler: () => coupler(),
     hiss: () => { noise(0.55, 0.32, 4200, 0.7, 'highpass', 0, 0.03); noise(0.4, 0.2, 2600, 2, 'bandpass', 0.05); },
     creak: () => { tone(140, 0.7, 'sawtooth', 0.12, -60); tone(95, 0.9, 'sawtooth', 0.1, -40, 0.25); },
     sniff: () => { noise(0.12, 0.35, 3000, 1.5, 'bandpass'); noise(0.12, 0.35, 3200, 1.5, 'bandpass', 0.16); noise(0.35, 0.4, 2600, 1.2, 'bandpass', 0.32, 0.02, 4200); },

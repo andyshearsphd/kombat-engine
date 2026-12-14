@@ -318,6 +318,7 @@
     f.curSp = sp;
     if (sp.kind === 'proj') { const C = sp.proj && G.projectiles[sp.proj.kind]; f.projName = sp.name; startMove(f, C && C.point ? MV.point : C && C.overhand ? MV.overhand : MV.proj); return; }
     const kind = sp.kind, mv = Object.assign({ kind, name: sp.name }, SP2[kind] || SP2.rush, sp.mod || {});
+    if (kind === 'cloud' && G.cloudScale && G.cloudScale !== 1 && mv.box) { const c = G.cloudScale; mv.box = [mv.box[0], mv.box[1] * c, mv.box[2], mv.box[3]]; }
     startMove(f, mv);
     if (kind === 'cloud') SFX.splat();
     if (kind === 'playdead') SFX.thud();
@@ -656,8 +657,14 @@
   }
   function motion(f, seq, win = 0.75) {
     let idx = 0, need = false;
-    for (const e of f.hist) {
-      if (game.time - e.t > win) continue;
+    const H = f.hist;
+    for (let i = 0; i < H.length; i++) {
+      const e = H[i];
+      // 1.24: a held DOWN counts until it was let go, not from when it was first pressed, so crouching for a while before
+      // rolling to forward or back still reads as DOWN, FORWARD (other directions keep timing from the press, so a long
+      // walk forward never turns into a double tap)
+      const endT = e.k.includes('D') && i + 1 < H.length ? H[i + 1].t : e.t;
+      if (game.time - endT > win) continue;
       const L = seq[idx];
       if (need) { if (!e.k.includes(L)) need = false; continue; }
       if (e.k.includes(L)) { idx++; if (idx === seq.length) return true; if (seq[idx] === L) need = true; }
@@ -1101,7 +1108,9 @@
     if (k === 'playdead' && f.mt >= su && !m.sprung) { m.sprung = 1; SFX.hiss(); f.vx = f.face * 120; }
     if (k === 'playdead' && f.mt >= su && f.mt < su + ac) f.x += f.face * 260 * dt;
     if (k === 'cloud' && f.mt > su && f.mt < su + ac) {
-      for (let i = 0; i < 3; i++) FX.puff(f.x + f.face * rnd(20, 70) * f.d.k, f.y - rnd(40, 95) * f.d.k, pick(['rgba(200,220,240,0.6)', 'rgba(120,180,230,0.5)', 'rgba(230,200,90,0.5)']), 1, 5);
+      // 1.24: GAME.cloudScale spreads the cloud (and its reach, see startSpecial) farther out
+      const cs = G.cloudScale || 1;
+      for (let i = 0; i < 3 * cs; i++) FX.puff(f.x + f.face * rnd(20, 70 * cs) * f.d.k, f.y - rnd(40, 95) * f.d.k, pick(['rgba(200,220,240,0.6)', 'rgba(120,180,230,0.5)', 'rgba(230,200,90,0.5)']), 1, 5);
     }
     if (m.box && k !== 'flurry' && k !== 'brawl' && k !== 'kipup' && !f.hitDone && f.mt >= su && f.mt <= su + ac && (k !== 'leap' || f.vy > -60)) tryHit(f, o, m);
     if (f.mt >= su + ac + rc) {
@@ -1180,9 +1189,11 @@
   }
   // body targets for contact checks, built from the defender's current pose
   const TGT = [['head', 10], ['chest', 12], ['belly', 12], ['hip', 11], ['kneeF', 7], ['kneeB', 7], ['footF', 6], ['footB', 6]];
-  function contact(f, o, m) {
+  // 1.24: an aimed strike also counts if the plain, unaimed strike would have landed, so aiming never costs reach
+  function contact(f, o, m) { return contact1(f, o, m, true) || (!!f.aim && contact1(f, o, m, false)); }
+  function contact1(f, o, m, useAim) {
     let pose = m.keys ? R.track(f.d, m.keys, f.mt) : m.pose || f.pose;
-    if (f.aim && (m.keys || m.pose)) pose = aimPose(f, pose);
+    if (useAim && f.aim && (m.keys || m.pose)) pose = aimPose(f, pose);
     let sp = R.jointWorld(f, pose, m.limb); const k = f.d.k, ok = o.d.k;
     const base = R.jointWorld(f, pose, m.limb === 'toeF' ? 'kneeF' : m.limb === 'handBx' ? 'elbowB' : 'elbowF');
     // 1.21: def.weapon.reach lengthens a punch by the weapon in that hand
@@ -1288,7 +1299,7 @@
     else if (C.spread) for (const v of C.spread) list.push(one({ vy: v, spread: 1 }));
     else if (C.burst) for (let i = 0; i < C.burst.n; i++) list.push(one({ delay: i * C.burst.gap, vy: C.burst.jitter ? rnd(-C.burst.jitter, C.burst.jitter) : (C.vy || 0) }));
     else list.push(one({}));
-    for (const p of list) { projFit(p, f, o); projs.push(p); }
+    for (const p of list) { p.delay0 = p.delay; projFit(p, f, o); projs.push(p); }
     if (C.sfx && SFX[C.sfx]) SFX[C.sfx](); else SFX.proj();
     f.projOut = C.cool || 1.4;
   }
@@ -1318,8 +1329,12 @@
       if (p.kind === 'hellfire' || p.kind === 'bball') FX.fire(p.x - Math.sign(p.vx) * 4, p.y, 1, 0.7);
       if (p.kind === 'wave' && Math.random() < 0.7) FX.puff(p.x, FLOOR - 4, 'rgba(120,170,210,0.6)', 1, 2);
       const v = p.o === p1 ? p2 : p1;
-      const box = { x0: p.x - p.w, x1: p.x + p.w, y0: p.y - p.h, y1: p.y + p.h };
-      if (dodging(v) && v.move.kind === 'bdodge' && overlap(box, hurtbox(v))) v.dodged = true;
+      // 1.24: track: a falling shot follows the foe across the floor; hitscan: a sure shot that jumping or ducking can't
+      // escape (only its sideways reach counts), though a block still blocks it
+      if (p.C && p.C.track && p.sky && !p.hitV) p.x += clamp(v.x - p.x, -260 * dt, 260 * dt);
+      const sure = p.C && p.C.hitscan;
+      const box = sure ? { x0: p.x - p.w, x1: p.x + p.w, y0: -999, y1: 999 } : { x0: p.x - p.w, x1: p.x + p.w, y0: p.y - p.h, y1: p.y + p.h };
+      if (!sure && dodging(v) && v.move.kind === 'bdodge' && overlap(box, hurtbox(v))) v.dodged = true;
       if (parrying(v) && !p.sky && overlap(box, hurtbox(v)) && Math.sign(p.x - v.x) === v.face) {
         // knocked straight back the way it came
         p.o = v; p.vx = -p.vx * 1.15; p.back = false; p.hitV = false; if (p.C) p.C = Object.assign({}, p.C, { boomerang: false });
@@ -1352,12 +1367,26 @@
     for (const p of projs) if (p.dead) p.o.projOut = Math.min(p.o.projOut, 0.25);
     projs = projs.filter(p => !p.dead);
   }
+  // 1.24: the shared sound-wave look for shouts, howls and whistles (projectile option wave: true or 'r,g,b'): rings of sound
+  // rolling forward, the lead ring biggest and brightest, that hit once
+  function soundWaves(g, s, t, rgb, sc = 1) {
+    for (let i = 0; i < 5; i++) {
+      const r = (7 + i * 4.5 + Math.sin(t * 22 + i) * 1.4) * sc, a = 0.85 - i * 0.15;
+      g.strokeStyle = `rgba(${rgb},${a})`; g.lineWidth = (2.2 - i * 0.25) * Math.max(1, sc * 0.8);
+      g.beginPath(); g.arc(-s * i * 6 * sc, 0, r, s > 0 ? -1.15 : PI - 1.15, s > 0 ? 1.15 : PI + 1.15); g.stroke();
+    }
+    g.fillStyle = `rgba(${rgb},0.18)`; g.beginPath(); g.ellipse(4 * s * sc, 0, 7 * sc, 12 * sc, 0, 0, PI * 2); g.fill();
+  }
   function drawProj(g, p) {
     const s = Math.sign(p.vx) || 1, t = p.t;
+    // 1.24: C.preDraw(g, p, u) draws a sky shot on its way up before it falls (u runs 0 to 1 over the delay)
+    if (p.delay > 0 && p.C && p.C.preDraw) { p.C.preDraw(g, p, 1 - p.delay / (p.delay0 || 1)); return; }
     if (p.delay > 0) { if (p.sky && p.C.warn !== false) { g.fillStyle = `rgba(255,40,20,${0.3 + Math.sin(game.time * 30) * 0.2})`; g.beginPath(); g.ellipse(p.x, FLOOR, 12, 3, 0, 0, PI * 2); g.fill(); } return; }
     if (p.C) {
       if (p.C.ghost) { drawSil(g, p.o, p.x, FLOOR, s, PS.rush(t * 22), p.C.ghost === true ? '#30ff80' : p.C.ghost, 0.55); return; }
-      g.save(); g.translate(p.x, p.y); if (p.ps) g.scale(p.ps, p.ps); if (p.C.draw) p.C.draw(g, p, s, t, R); g.restore(); return;
+      g.save(); g.translate(p.x, p.y); if (p.ps) g.scale(p.ps, p.ps);
+      if (p.C.wave) soundWaves(g, s, t, p.C.wave === true ? '230,220,255' : p.C.wave, p.h / 14);
+      if (p.C.draw) p.C.draw(g, p, s, t, R); g.restore(); return;
     }
     g.save(); g.translate(p.x, p.y); g.scale(1.4 * (p.ps || 1), 1.4 * (p.ps || 1));
     switch (p.kind) {
