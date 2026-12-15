@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.26.0** makes seven options standard, since every game had them on: the difficulty button, the title demo fight, firm spacing, aimed strikes, ladder BACK keeping your step, move words over the fighter and full-health flawless. The settings are gone; old ones are ignored.
+
 **1.25.0** adds a special's `onHit` hook and `st.hitDone`, so a prop can break when the hit lands.
 
 **1.24.0** fixes DOWN-first motions after a long crouch (all games), keeps an aimed strike's full reach, and adds sound-wave, sure-shot and tracking projectiles, `GAME.cloudScale` and new steam-whistle, rail and diesel sounds.
@@ -54,9 +56,9 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 
 | Game | Repo | Engine version |
 | --- | --- | --- |
-| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.25.0 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.25.0 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.25.0 |
+| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.26.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.26.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.26.0 |
 
 ## Controls
 
@@ -249,10 +251,11 @@ FATAL.add(K => {
 
 Every setting is optional. The full list with defaults is at the top of `engine/game.js`.
 
+Since 1.26 these are standard in every game and no longer settings (all three games had them on): the EASY / NORMAL / HARD button on the title screen, a computer-vs-computer demo fight after 20 seconds on the title screen, firm body spacing with point-blank hits, aimed strikes and shots at foes of other heights, ladder BACK keeping your step for a newly picked fighter, move words over the fighter's head, and full-health flawless wins. Old settings for them are ignored.
+
 ```js
 window.GAME = {
   cloudScale: 1.7,                         // 1.24: mist and smoke specials reach this much farther
-  autoAim: true,                           // 1.21: punches, kicks and shots aim at a foe of a different height
   projScale: 1.25,                         // 1.21: thrown things drawn (and hit) this much bigger
   // titles and screens
   title: 'MUNCIE KOMBAT',
@@ -268,7 +271,6 @@ window.GAME = {
   endingScene(g, W, H, t, def, kit) { },   // paints the whole ending screen; kit is { R, P, PS, TXT, FLOOR }
   toasty: { fighter: 'hippo', text: 'SQUARE SLICED!', chance: 0.14, combo: 0 },  // a head that pops in after some uppercuts (1.11: chance, combo)
   popins: { cpuFatality: { fighter, text }, closeCpuWin, missedFatality, cpuMissedFatality, comeback: { fighter, roll: true, text }, cpuNoFatality },  // 1.11
-  difficulty: false, demo: 0,              // 1.11: EASY/NORMAL/HARD on the title screen; seconds before a demo fight
   winPoses(K) { return { hippo: { fp(t) { }, fx(f, t) { }, draw(g, f, t) { } } }; },
 
   // fighting
@@ -278,11 +280,7 @@ window.GAME = {
   juggleCap: 3,                            // the default; 0 switches it off
   wallPush: true,                          // the default
   cpuWallEscape: true,                     // the default
-  spacing: 0.78,                           // the default; 1.11: 1.0 = firm spacing and point-blank hits
-  wordsAtFighter: false,                   // 1.12.2: move words over the fighter's head instead of their half of the screen
-  flawlessFull: false,                     // 1.12.2: a win at full health is flawless even after health was won back
   gongVol: 1,                              // 1.12.5: gong volume (fighter select, ladder, fight start)
-  ladderKeep: false,                       // 1.12.4: ladder BACK keeps your step for a newly picked fighter
   ladderScale: 1, ladderShift: 0, ladderTitle: '', // 1.12.3: ladder tower size, shift leftward, and the opening-scan title
   vsFatalChance: 0.8, closeWin: 15, cpuSkipFatal: 0, cpuFumble: 0,   // 1.11 defaults
 

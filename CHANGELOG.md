@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26.0 (2026-12-14)
+
+- Seven options are now standard behavior with no setting, because Muncie Kombat, POTUS Kombat and Legendary Kombat all had them on with the same values (Andy's call): `difficulty` (the EASY / NORMAL / HARD button), `demo` (a computer-vs-computer demo fight after 20 seconds on the title screen), `spacing` 1.0 (firm spacing with point-blank hits; the old 0.78 spacing is gone), `autoAim`, `ladderKeep`, `wordsAtFighter` and `flawlessFull`. Old settings for them are ignored, so no game has to change. No change in play for the three games.
+- `projScale` and `cloudScale` stay settings: they are sizes, and the games use different values.
+
 ## 1.25.0 (2026-12-13)
 
 - Special move field `mod.onHit(f, o, x, y, blocked)`: runs when that special's hit lands, for things like a chair shattering on the foe. Off unless a fighter uses it.

@@ -38,12 +38,10 @@
     popins: null,             // 1.11: { event: { fighter, text, fill, roll, head(g, st) } } cameos for game events (see the README)
     vsFatalChance: 0.8,       // 1.11: how often the CPU picks a matchup fatality when it has one for this opponent
     closeWin: 15,             // 1.11: the CPU's health under which a CPU match win counts as close (the closeCpuWin pop-in)
-    difficulty: false,        // 1.11: true puts an EASY / NORMAL / HARD setting on the title screen
     cpuSkipFatal: 0,          // 1.11: how often a CPU winner just knocks the loser down instead of doing a fatality
     oneEye: false,
     bios: false,              // 1.18: true (or { extras, title }) adds a CHARACTERS guide to the ABOUT page; fighters give def.lore or GAME.lore[id] = [real world, in game]            // 1.16: true draws every KIT.humanHead side profile with one eye instead of two (a head's own oneEye wins)
     cpuFumble: 0,             // 1.11: how often a CPU winner dithers until the FINISH moment passes (the cpuMissedFatality pop-in)
-    demo: 0,                  // 1.11: seconds on the title screen before a CPU vs CPU demo fight starts (0 = never)
     winPoses: null,           // (kit) => { id: { fp, fx, draw } }: victory poses
     // fighting
     projectiles: {},          // game-defined projectile kinds (see the README)
@@ -51,11 +49,10 @@
     comboDamage: { from: 3, scale: 0.85, cap: 30, healCap: 6 },  // hits after the 3rd of a combo shrink; one combo takes at most cap
     juggleCap: 3,             // launches per trip through the air before the opponent can't be hit until they land (0 = off)
     wallPush: true,           // hitting someone pinned at the edge pushes the attacker back instead
-    ladderKeep: false,        // 1.12.4: ladder BACK goes to fighter select and keeps your step for the new fighter
     ladderScale: 1, ladderShift: 0, ladderTitle: '',   // 1.12.3: the ladder tower's size, its shift leftward, and a title for the opening scan
-    wordsAtFighter: false,    // 1.12.2: special-move words over the fighter's head instead of on their half of the screen
-    flawlessFull: false,      // 1.12.2: a win at full health counts as flawless, even if health was lost and won back
-    spacing: 0.78,            // 1.11: how close two standing bodies can get, as a share of their widths; 1.0 = firm spacing plus point-blank hits
+    // 1.26: always on, no longer settings (every game had them on): the EASY / NORMAL / HARD button, the 20-second title
+    // demo fight, ladder BACK keeping your step, move words over the fighter, full-health flawless, firm spacing with
+    // point-blank hits, and aimed strikes. Old settings for these are ignored.
     cpuWallEscape: true,      // a cornered CPU tries harder to get out
     // sound
     calls: null,              // announcer wording: { fight, round, finish, fatality, flawless, wins, next, mirror, endurance }
@@ -212,7 +209,7 @@
   const store = { get(k, d) { try { const v = localStorage.getItem(saveKey + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(saveKey + k, JSON.stringify(v)); } catch (e) {} } };
   const DIFF = [{ name: 'EASY', cpu: 0.6, hurt: 0.8 }, { name: 'NORMAL', cpu: 1, hurt: 1 }, { name: 'HARD', cpu: 1.3, hurt: 1.15 }];
-  let diff = G.difficulty ? store.get('difficulty', 1) : 1;
+  let diff = store.get('difficulty', 1);
   const found = new Set(store.get('secrets', []));
   // 1.11: a matchup fatality this fighter has against that opponent, if any
   const vsFatal = (f, o) => (f.def.vsFatals || []).find(x => [].concat(x.vs).includes(o.def.id));
@@ -229,10 +226,10 @@
   // chair fighters sit: their hip rides at seat height, so they stand shorter and wider
   const seatH = d => d.shin + d.footH * 0.9 + 2 * d.k;
   function hurtH(f) { return (f.def.chair ? seatH(f.d) : (f.d.thigh + f.d.shin) * 0.96) + f.d.torso + f.d.neck + 16 * f.d.k; }
-  // 1.12.2: where a move's word goes. Off: each fighter's half of the screen. wordsAtFighter: just over that fighter's head
-  function isFlawless(f) { return f.dmgTaken <= 0 || (G.flawlessFull && f.hp >= 99.5); }
+  // a win at full health is flawless, even after health was lost and won back (1.12.2, always since 1.26)
+  function isFlawless(f) { return f.dmgTaken <= 0 || f.hp >= 99.5; }
+  // where a move's word goes: just over that fighter's head (1.12.2, always since 1.26)
   function wordAt(f) {
-    if (!G.wordsAtFighter) return { y: 96, x: f === p1 ? W * 0.27 : W * 0.73 };
     const wy = f.y - hurtH(f) * 1.25, sy = FLOOR * (1 - zoom) + camDY + wy * zoom;
     return { x: clamp((f.x - cam) * zoom, 60, W - 60), y: clamp(sy, 54, H - 60) };
   }
@@ -1157,7 +1154,7 @@
   }
   const BRAWL_FIN = { dmg: 10, box: [0, 52, 30, 116], fx: 'knock', vy: -340, vx: 560, spin: 0, snd: 'big', nocap: 1 };
   const FLURRY_FIN = { dmg: 6, box: [0, 50, 30, 112], fx: 'knock', vy: -300, vx: 250, spin: 0, snd: 'big', paper: 1, nocap: 1 };
-  // ---------- 1.21 automatic aim (GAME.autoAim) ----------
+  // ---------- 1.21 automatic aim (always on since 1.26) ----------
   // A strike that would miss the foe's standing body over or under it is turned toward it (standing height, so ducking
   // still slips high strikes). The arm or leg turns about its shoulder or hip to get there.
   const AIM_KEY = { handFx: 'aF', handF: 'aF', handBx: 'aB', handB: 'aB', toeF: 'lF' };
@@ -1210,7 +1207,7 @@
     // point blank: when the bodies are jammed together the fist is already past the target
     const ahead = (o.x - f.x) * f.face, reach = (sp[0] - f.x) * f.face + halfW(o);
     // 1.11: and when they're jammed right on top of each other, a short strike connects whichever side they're on
-    const jam = G.spacing >= 0.9 && Math.abs(o.x - f.x) < (halfW(f) + halfW(o)) * 0.75;
+    const jam = Math.abs(o.x - f.x) < (halfW(f) + halfW(o)) * 0.75;
     if ((ahead > -4 || jam) && ahead < reach && sp[1] > o.y - hurtH(o) - 6 && sp[1] < o.y + 4) return [(f.x + o.x) / 2 + f.face * 4, sp[1]];
     return null;
   }
@@ -1274,11 +1271,11 @@
     for (const p of list) { projFit(p, f, f === p1 ? p2 : p1); projs.push(p); }
     f.projOut = 1.4;
   }
-  // 1.21: GAME.projScale draws thrown things bigger (hit size too). GAME.autoAim sends a straight shot at the foe's
+  // 1.21: GAME.projScale draws thrown things bigger (hit size too). Aim (always on since 1.26) sends a straight shot at the foe's
   // body: the height it would hit a foe of the thrower's own height, scaled to the foe, kept high enough that ducking clears it
   function projFit(p, f, o) {
     const ps = G.projScale || 1; if (ps !== 1) { p.w *= ps; p.h *= ps; p.ps = ps; }
-    if (!G.autoAim || !o || p.low || p.sky || p.spread || (p.C && (p.C.sky || p.C.noAim || p.C.spread || p.C.boomerang && p.grav))) return;
+    if (!o || p.low || p.sky || p.spread || (p.C && (p.C.sky || p.C.noAim || p.C.spread || p.C.boomerang && p.grav))) return;
     const hF = hurtH(f), hO = (o.def.chair ? hurtH(o) : (o.d.thigh + o.d.shin) * 0.96 + o.d.torso + o.d.neck + 16 * o.d.k);
     if (p.grav) {
       // a lob: pick the upward throw that comes down through the foe's chest where they stand now
@@ -1351,7 +1348,7 @@
         if (p.blind) mv.fx = 'blind';
         if (p.slow) { mv.fx = 'slow'; mv.slowT = p.C && p.C.slowT; }
         if (p.C) { if (p.C.fx) mv.fx = p.C.fx; if (p.C.launch) { mv.vx = p.C.launch[0]; mv.vy = p.C.launch[1]; } if (p.C.hitSfx && SFX[p.C.hitSfx]) SFX[p.C.hitSfx]();
-          if (p.C.word) banner(p.C.word, { size: 14, fill: p.C.wordFill || 'gold', life: 1.1, ...wordAt(G.wordsAtFighter && p.o ? p.o : v) });   // over the thrower when anchored
+          if (p.C.word) banner(p.C.word, { size: 14, fill: p.C.wordFill || 'gold', life: 1.1, ...wordAt(p.o || v) });   // over the thrower when anchored
           if (p.C.burstGibs) FX.burst(p.x, p.y, 3, p.C.burstGibs); }
         if (p.kind === 'log') { mv.fx = 'knock'; mv.vx = 220; mv.vy = -320; SFX.thud(); }
         if (p.kind === 'shimmer') { game.flash = 0.08; SFX.ding(); }
@@ -1506,8 +1503,8 @@
     if (f.def.chair) tgt = chairPose(f, tgt);
     // 1.17: def.poseMod(pose, f, state) rewrites any pose (four-legged fighters drop to all fours, for one)
     if (f.def.poseMod) tgt = f.def.poseMod(tgt, f, f.state);
-    // 1.21: GAME.autoAim turns the striking arm or leg toward the foe
-    if (G.autoAim) { aimMove(f); if (f.aim) tgt = aimPose(f, tgt); }
+    // 1.21: aim turns the striking arm or leg toward the foe (always on since 1.26)
+    aimMove(f); if (f.aim) tgt = aimPose(f, tgt);
     const fast = f.state === 'air' || f.state === 'held' || f.state === 'script' || f.state === 'jump' || f.state === 'hit';
     const snap = f.snapPose || (f.state === 'attack' && f.move && (f.move.keys || f.move.kind === 'flurry' || f.move.kind === 'wallrun')) || f.state === 'air' || (f.state === 'jump' && f.airAtk === MV.hang);
     const rate = snap ? 1 : Math.min(1, dt * (fast ? 40 : 24));
@@ -1540,10 +1537,10 @@
     const a = p1, b = p2;
     const both = ['script', 'held'];
     if (both.includes(a.state) || both.includes(b.state) || a.hidden || b.hidden || [a, b].some(f => f.state === 'attack' && f.move && (f.move.kind === 'wallrun' || f.move.kind === 'phase'))) return;
-    if (G.spacing >= 0.9 && (a.state === 'down' || b.state === 'down' || a.dead || b.dead)) return;   // firm spacing lets you stand over a fallen foe
+    if ((a.state === 'down' || b.state === 'down' || a.dead || b.dead)) return;   // firm spacing lets you stand over a fallen foe
     const hi = a.y < b.y ? a : b, lo = hi === a ? b : a;
-    const over = G.spacing < 0.9 ? (a.y < FLOOR - 40 || b.y < FLOOR - 40) : hi.y < lo.y - hurtH(lo) * 0.72;
-    const minD = (halfW(a) + halfW(b)) * G.spacing;
+    const over = hi.y < lo.y - hurtH(lo) * 0.72;
+    const minD = halfW(a) + halfW(b);   // firm spacing (1.11 spacing 1.0, always since 1.26)
     const dx = b.x - a.x;
     if (!over && Math.abs(dx) < minD) {
       const s = dx >= 0 ? 1 : -1, need = minD - Math.abs(dx), [lo2, hi2] = limits();
@@ -1979,11 +1976,11 @@
     uiButton('ARCADE LADDER', W / 2 + 8, 196, 144, 28, go('ladder'), 'fire', 15);
     // 1.11: the difficulty, saved between visits
     // the difficulty button, bottom right, with a small DIFFICULTY label over it
-    if (G.difficulty) { TXT.draw(ctx, 'DIFFICULTY', W - 37, H - 40, { size: 9, align: 'center', fill: 'gold' });
-      uiButton(DIFF[diff].name, W - 70, H - 25, 66, 21, () => { diff = (diff + 1) % DIFF.length; store.set('difficulty', diff); SFX.blip(); titleT = 0; }, 'gold', 11); }
+    TXT.draw(ctx, 'DIFFICULTY', W - 37, H - 40, { size: 9, align: 'center', fill: 'gold' });
+    uiButton(DIFF[diff].name, W - 70, H - 25, 66, 21, () => { diff = (diff + 1) % DIFF.length; store.set('difficulty', diff); SFX.blip(); titleT = 0; }, 'gold', 11);
     // 1.11: left alone on the title screen, the game plays a CPU vs CPU demo fight
     titleT += 1 / 60;
-    if (G.demo && titleT > G.demo) startDemo();
+    if (titleT > 20) startDemo();
     // 1.9.3: GAME.about, optional: an ABOUT button in the corner opens a page of the game maker's own words
     if (G.about) uiButton('ABOUT', 4, H - 25, 52, 21, () => { SFX.gong(); screen = 'about'; }, 'gold', 11);
     grit();
@@ -2374,7 +2371,7 @@
   }
   // before the first fight BACK returns to fighter select; partway up the tower it quits to the title
   // 1.12.4 ladderKeep: BACK always goes to fighter select and the climb is kept for whoever is picked next
-  function ladderBack() { uiButton('BACK', 6, H - 26, 56, 20, () => { SFX.blip(); SFX.music('menu'); if (G.ladderKeep) { ladder.keep = ladder.rung; screen = 'select'; } else screen = ladder.rung === 0 ? 'select' : 'title'; }, 'gold', 11); }
+  function ladderBack() { uiButton('BACK', 6, H - 26, 56, 20, () => { SFX.blip(); SFX.music('menu'); ladder.keep = ladder.rung; screen = 'select'; }, 'gold', 11); }
   function renderContinue() {
     elControls.classList.remove('on'); elPause.classList.remove('on');
     drawWorld(); grit(); ui = [];

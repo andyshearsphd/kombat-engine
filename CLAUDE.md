@@ -13,6 +13,7 @@ The shared fighting game engine behind Andy Shears's Muncie Kombat (`andyshearsp
 
 - Game content never goes in the engine. New behavior becomes a fighter field, a `GAME` setting or a registered script that any game can use.
 - Standing policy: when one game needs the engine to behave differently, add it as an option whose default keeps the old behavior, so every other game plays exactly as before. Bug fixes may apply to everyone; say which games they change.
+- When every game has turned an option on with the same value, Andy may ask to make it standard and drop the setting (done in 1.26.0 for seven options). Check all games' `js/config.js` before doing that.
 - Exception: the fighter and opponent select screens have one layout only, no old-style options: a big portrait grid filled from the middle, rows as even as possible, up to six per row.
 
 ## Releasing
