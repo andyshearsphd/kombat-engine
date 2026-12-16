@@ -363,6 +363,20 @@ const SFX = (() => {
     select: () => { tone(330, 0.08, 'square', 0.15); tone(495, 0.12, 'square', 0.12, 0, 0.07); },
     blip: () => tone(660, 0.05, 'square', 0.1),
     land: () => { tone(70, 0.12, 'sine', 0.4, -20); noise(0.1, 0.2, 400, 0.8, 'lowpass'); },
+    // 1.28.0: animal calls and fire
+    // a deep bullfrog croak, "rrr-ibbit": two raspy groups of low pulses
+    croak: () => { for (const [d0, f0, n] of [[0, 120, 7], [0.22, 96, 9]]) for (let j = 0; j < n; j++) { tone(f0 - j * 2, 0.02, 'sawtooth', 0.32, -6, d0 + j * 0.026); tone(f0 * 2, 0.016, 'square', 0.05, 0, d0 + j * 0.026); }
+      noise(0.42, 0.06, 500, 2, 'bandpass', 0.02); },
+    // a deep, ragged goat bleat, "baaa-aah": a low buzzing voice with a shaky tremolo and breath
+    bleat: () => { for (let i = 0; i < 34; i++) { const f = 175 + Math.sin(i * 1.7) * 14 - i * 1.2; tone(f, 0.032, 'sawtooth', 0.2 * (i < 4 ? i / 4 : 1) * (i > 26 ? (34 - i) / 8 : 1), 0, i * 0.028); tone(f * 2.02, 0.03, 'sawtooth', 0.05, 0, i * 0.028); }
+      noise(0.95, 0.07, 1100, 1.5, 'bandpass'); },
+    // a coyote call: quick sharp yips, then a ragged rising howl that breaks off
+    coyote: () => { const yd = [0, 0.11, 0.2, 0.34, 0.42]; yd.forEach((d, i) => { tone(760 + i * 40, 0.07, 'triangle', 0.2, 520, d); tone(1520, 0.05, 'sine', 0.05, 600, d); });
+      for (let i = 0; i < 26; i++) { const u = i / 26, f = 640 + Math.sin(u * Math.PI) * 420 + Math.sin(i * 2.3) * 30; tone(f, 0.05, 'triangle', 0.17 * (u < 0.15 ? u / 0.15 : 1) * (u > 0.8 ? (1 - u) / 0.2 : 1), 0, 0.58 + i * 0.045); } },
+    // a roaring jet of flame
+    flame: (d = 1.1) => { noise(d, 0.32, 420, 0.7, 'lowpass', 0, 0.06); noise(d, 0.12, 2400, 0.8, 'bandpass', 0, 0.06); tone(55, d, 'sawtooth', 0.08, -10); },
+    // meat on a hot iron
+    sizzle: (d = 0.7) => { noise(d, 0.22, 5200, 0.9, 'highpass', 0, 0.01); for (let i = 0; i < 10; i++) noise(0.03, 0.12, 3000, 3, 'bandpass', i * d / 10); },
   };
   return S;
 })();

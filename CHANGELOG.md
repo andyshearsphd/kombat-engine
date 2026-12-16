@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.28.0 (2026-12-16)
+
+- Grab specials: `mod.tether: { from: 'head' | 'handF', style: 'tongue' | 'rope', color, width, reach }` draws what reaches the foe, a tongue or a rope with a loop, shooting out and hauling them in. `mod.pullDaze: <seconds>` makes a pull grab leave the foe on their feet right in front, dazed, instead of flinging them. Both off unless a fighter uses them.
+- New sounds: `croak` (a deep bullfrog croak), `bleat` (a deep, ragged goat bleat), `coyote` (yips into a ragged howl), `flame` (a roaring jet of fire) and `sizzle`.
+
 ## 1.27.0 (2026-12-16)
 
 - Leap specials: `mod.home: true` makes the leap come down right on the foe from any distance, steering in the air, with a guaranteed check for the hit when it lands; `mod.vy` sets the launch speed for a homing leap (a big one like -1300 goes off the top of the screen). Off unless a fighter uses it, so other leaps play as before. Used by Legendary Kombat's Frog Leap, Graveyard Perch and Rooftop Dive.
