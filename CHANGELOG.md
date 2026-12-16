@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.27.0 (2026-12-16)
+
+- Leap specials: `mod.home: true` makes the leap come down right on the foe from any distance, steering in the air, with a guaranteed check for the hit when it lands; `mod.vy` sets the launch speed for a homing leap (a big one like -1300 goes off the top of the screen). Off unless a fighter uses it, so other leaps play as before. Used by Legendary Kombat's Frog Leap, Graveyard Perch and Rooftop Dive.
+
 ## 1.26.0 (2026-12-14)
 
 - Seven options are now standard behavior with no setting, because Muncie Kombat, POTUS Kombat and Legendary Kombat all had them on with the same values (Andy's call): `difficulty` (the EASY / NORMAL / HARD button), `demo` (a computer-vs-computer demo fight after 20 seconds on the title screen), `spacing` 1.0 (firm spacing with point-blank hits; the old 0.78 spacing is gone), `autoAim`, `ladderKeep`, `wordsAtFighter` and `flawlessFull`. Old settings for them are ignored, so no game has to change. No change in play for the three games.

@@ -1085,12 +1085,18 @@
       f.x += f.vx * dt;
     }
     if (k === 'leap') {
-      if (!f.leapDone && f.mt >= su && !f.leapt) { f.leapt = true; f.leapDone = true; m.airborne = true; f.vy = -480; f.vx = clamp((o.x - f.x) / 0.62, -280, 280); }
+      // 1.27.0: mod.home makes the leap come down on the foe from any distance, steering in the air to land on them,
+      // with mod.vy for the launch speed (a big one like -1100 goes off the top of the screen); without it, nothing changes
+      if (!f.leapDone && f.mt >= su && !f.leapt) { f.leapt = true; f.leapDone = true; m.airborne = true;
+        if (m.home) { f.vy = m.vy || -700; f.vx = (o.x - f.x) / (2 * -f.vy / GRAV); } else { f.vy = -480; f.vx = clamp((o.x - f.x) / 0.62, -280, 280); } }
       if (f.leapt && f.y < FLOOR + 1) {
+        if (m.home) f.mt = Math.min(f.mt, su + ac - 0.001);   // a long homing flight holds the move open until it lands
+        if (m.home) { const tr = (f.vy + Math.sqrt(Math.max(0, f.vy * f.vy + 2 * GRAV * (FLOOR - f.y)))) / GRAV; f.vx = (o.x - f.x) / Math.max(0.06, tr); if (o.x !== f.x) f.face = Math.sign(o.x - f.x); }
         f.vy += GRAV * dt; f.x += f.vx * dt; f.y += f.vy * dt;
         if (f.def.fireTrail) FX.fire(f.x, f.y - 40, 1, 0.6);
         if (f.y >= FLOOR && f.vy > 0) {
           f.y = FLOOR; m.airborne = false; f.leapt = false; f.vx = 0; SFX.land(); FX.dust(f.x, FLOOR, 12);
+          if (m.home && !f.hitDone) tryHit(f, o, Object.assign({}, m, { box: [-80, 80, 0, 300] }));   // came down right on them
           if (m.quake) { game.shake = 12; SFX.thud(); SFX.big(); FX.dust(f.x - 60, FLOOR, 14); FX.dust(f.x + 60, FLOOR, 14); FX.dust(f.x, FLOOR, 18); if (!f.hitDone && grounded(o) && Math.abs(o.x - f.x) < 140 && !invuln(o) && o.state !== 'block') { f.hitDone = true; applyHit(f, o, { dmg: 10, fx: 'trip', snd: 'thud' }, false, o.x, FLOOR - 10); } }
           f.mt = su + ac; // go to recovery
         }

@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.27.0** adds homing leaps (`mod.home`, `mod.vy`) that land on the foe from anywhere.
+
 **1.26.0** makes seven options standard, since every game had them on: the difficulty button, the title demo fight, firm spacing, aimed strikes, ladder BACK keeping your step, move words over the fighter and full-health flawless. The settings are gone; old ones are ignored.
 
 **1.25.0** adds a special's `onHit` hook and `st.hitDone`, so a prop can break when the hit lands.
@@ -58,7 +60,7 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 | --- | --- | --- |
 | Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.26.0 |
 | POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.26.0 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.26.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.27.0 |
 
 ## Controls
 
