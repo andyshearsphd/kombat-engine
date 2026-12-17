@@ -27,5 +27,5 @@ The shared fighting game engine behind Andy Shears's Muncie Kombat (`andyshearsp
 
 - In a game: `?auto&p=<fighter index>&o=<opponent id>&s=<arena id>`, with `window.MK_P1AI`, `window.MK_NOAI` and `window.MK_SPEED` set before load. Playwright Chromium at 844x390 (phone landscape), watching for page errors.
 - When a change affects both games, test both.
-- On a real phone, `?perf=1` turns on the speed meter (remembered on that phone; `?perf=0` turns it off). Ask Andy for its numbers before and after speed work.
+- On a real phone, a link ending in `?perf=1` shows the speed meter (only on that link, never remembered, since 1.28.1). Ask Andy for its numbers before and after speed work.
 - The performance audit and plan live in the project doc `claude/engine-performance-audit.md`.

@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.28.1**: the speed meter shows only on a link with `?perf=1` and is no longer remembered, so it no longer turns up in every game on the site.
+
 **1.28.0** adds `mod.tether` (a visible tongue or rope on grab specials), `mod.pullDaze`, and the sounds `croak`, `bleat`, `coyote`, `flame` and `sizzle`.
 
 **1.27.0** adds homing leaps (`mod.home`, `mod.vy`) that land on the foe from anywhere.
@@ -60,9 +62,9 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 
 | Game | Repo | Engine version |
 | --- | --- | --- |
-| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.26.0 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.26.0 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.28.0 |
+| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.28.1 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.28.1 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.28.1 |
 
 ## Controls
 
@@ -319,7 +321,7 @@ None right now.
 
 Add `?auto&p=0&o=painter&s=bridge` to the URL to jump straight into a fight (fighter index, opponent id, arena id). `window.MK` exposes the game state for automated checks.
 
-Add `?perf=1` once to show the speed meter under the round timer (frames per second, slowest frame, main-thread and digitizer time per frame, last arena build, announcer sound memory). It stays on for that device until `?perf=0`. This is the way to measure on a real phone. Since 1.15, `?txt=0` turns off the reuse of drawn lettering and `?txt=1` turns it back on (also remembered), and the meter shows `TXT ON` or `TXT OFF`.
+Open a game with `?perf=1` at the end of its address to show the speed meter under the round timer (frames per second, slowest frame, main-thread and digitizer time per frame, last arena build, announcer sound memory). Since 1.28.1 it shows only on that link and is never remembered, so normal visits never see it. This is the way to measure on a real phone.
 
 ## Credits
 

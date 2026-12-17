@@ -2512,12 +2512,14 @@
     if (PERF) perfMeter(now, gap, performance.now() - t0);
     requestAnimationFrame(frame);
   }
-  // 1.14: a speed meter for checking on a real phone. Open the game once with ?perf=1 and it stays on for that
-  // phone (?perf=0 turns it off): frames per second, the slowest frame, main-thread time per frame, the digitizer's
-  // share of it, the last arena build and the announcer's sound memory, refreshed each second.
+  // 1.14: a speed meter for checking on a real phone: frames per second, the slowest frame, main-thread time per
+  // frame, the digitizer's share of it, the last arena build and the announcer's sound memory, refreshed each second.
+  // 1.28.1: only on a link that asks for it (?perf=1), never remembered, so it can't show up in another game on the
+  // same site or on a later visit. The setting older versions saved is cleared.
   const PERF = (() => {
+    try { localStorage.removeItem('kombat_perf'); } catch (e) {}
     const q = new URLSearchParams(location.search).get('perf');
-    try { if (q != null) localStorage.setItem('kombat_perf', q === '0' ? '' : '1'); return !!localStorage.getItem('kombat_perf'); } catch (e) { return q != null && q !== '0'; }
+    return q != null && q !== '0';
   })();
   const PM = { n: 0, t0: 0, worst: 0, work: 0, line: 'MEASURING...' };
   function perfMeter(now, gap, work) {

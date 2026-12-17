@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.28.1 (2026-12-17)
+
+- The speed meter shows only on a link that asks for it (`?perf=1` in the address) and is no longer remembered. Before, opening any game once with `?perf=1` saved it for the whole site, so it showed in every Kombat game on andyshearsphd.github.io and on every later visit. The old saved setting is cleared on load. Applies to all games.
+
 ## 1.28.0 (2026-12-16)
 
 - Grab specials: `mod.tether: { from: 'head' | 'handF', style: 'tongue' | 'rope', color, width, reach }` draws what reaches the foe, a tongue or a rope with a loop, shooting out and hauling them in. `mod.pullDaze: <seconds>` makes a pull grab leave the foe on their feet right in front, dazed, instead of flinging them. Both off unless a fighter uses them.
