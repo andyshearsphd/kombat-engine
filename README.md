@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.31.0** adds tools: the Playtest Lab (`?lab=1`, tap to play any special, finisher or win pose), an automatic test run, a content checker, a starter kit for new games and a one-command release. See Testing, Starting a new game and Changing the engine below.
+
 **1.30.0** is about speed, with no change to the look: banners are lettered once and made ahead of time, blood on the floor is one picture instead of hundreds of stains, and the select screens repaint less. Title-screen fighters should pass `cache` to `RIG.digi`, as all three games now do.
 
 **1.29.0** is about never stopping: one bad frame no longer freezes a game, the ladder climb is saved with a RESUME button on the title screen, the title shows a version number, sound sleeps and wakes with the page, and 120 Hz phones do about half the work with countdowns that run at the right speed. All standard, nothing to turn on.
@@ -66,9 +68,9 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 
 | Game | Repo | Engine version |
 | --- | --- | --- |
-| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.30.0 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.30.0 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.30.0 |
+| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.31.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.31.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.31.0 |
 
 ## Controls
 
@@ -135,18 +137,23 @@ Everything in `engine/` is loaded by a game's `index.html` with plain script tag
 | 10 | `js/fatalities.js` | game | Fatalities and boss deaths: calls `FATAL.add()` |
 | 11 | `js/config.js` | game | Titles and victory poses: sets `window.GAME` |
 | 12 | `engine/game.js` | engine | The game itself |
+| | `engine/lab.js` | engine | The Playtest Lab. No tag needed: `game.js` loads it on a `?lab=1` link |
 | 13 | `engine/install.js` | engine | Add-to-home-screen card (`data-name`, `data-key`, `data-accent`, `data-icon`) |
 
 The page also needs the elements `engine/game.js` drives: `#game` (canvas), `#controls` with `#stickBase`/`#stickKnob`, `#bBlock`, `#bKick`, `#bPunch`, plus `#pauseBtn` and `#rotate`. Copy them from Muncie Kombat's `index.html`.
 
 ## Starting a new game
 
-1. Make a new repo with GitHub Pages turned on.
-2. Copy Muncie Kombat's `index.html`, `manifest.webmanifest` and `icons/` into it, and change the title, the rotate-your-phone text, the `data-name`/`data-key`/`data-accent` on the `install.js` tag, and the icons.
-3. From this repo, run `tools/sync.sh ../New-Game` to copy the engine in.
-4. Put the same `?v=` stamp on every script and css tag in `index.html` and raise it with every push: phones then fetch the new files, and the title screen shows it as the version number.
-5. Write the four content files in `js/`, described below. Muncie Kombat's versions are complete working examples.
-6. Open it with `?auto&p=0&o=<opponent id>&s=<arena id>` to jump straight into a fight while building.
+```
+python3 tools/new_game.py "Zoo Kombat" ../zoo-kombat --key zoo --accent "#3aa860"
+```
+
+That copies the starter kit (`starter/`: two fighters, one arena, two fatalities, two win poses, a README and a CLAUDE.md) under the new name, with this engine and its own announcer clips. It plays right away. Then:
+
+1. Make it a git repo, push it to GitHub and turn on Pages.
+2. Change the content files in `js/`, described below. The starter's are short and commented; Muncie Kombat's are the full examples.
+3. Look at each move as you go with `?lab=1`, and run `python3 tools/check_game.py ../zoo-kombat` to see what is broken or still missing.
+4. Ship each change with `python3 tools/release.py --game ../zoo-kombat "what changed"`. It raises the `?v=` stamp on every script and css tag, so phones fetch the new files and the title screen shows the new version number.
 
 ## What a game provides
 
@@ -311,9 +318,9 @@ Tune notes are note names with octave (`C5`, `F#4`, `Bb3`) or `r` for a rest, ea
 
 ## Changing the engine
 
-1. Make the change here in `engine/` and test it in one game (sync it in locally, don't commit there yet).
-2. Bump `VERSION` (1.0.1 for a fix, 1.1.0 for something new, 2.0.0 if games must change their content files) and add a `CHANGELOG.md` entry.
-3. Commit here, then sync, test and commit each game that should get the update, and update the table above.
+1. Make the change here in `engine/`. `tools/sync.sh ../Muncie-Kombat` copies it into a game to try it there (don't commit it there yet).
+2. Bump `VERSION` (1.0.1 for a fix, 1.1.0 for something new, 2.0.0 if games must change their content files), add a `CHANGELOG.md` entry and update this README.
+3. With every game checked out next to this repo, run `python3 tools/release.py "Kombat Engine 1.31.0: what changed"`. It copies the engine into each game, raises their version numbers, updates the table above, runs every test, and commits and pushes all of it. If a test fails nothing is committed. `--dry` stops before committing.
 
 Game-specific content never goes in the engine. If a game needs new behavior, add it as a fighter field, a `GAME` setting or a registered script so other games can use it too.
 
@@ -321,13 +328,25 @@ Standing policy: when one game needs the engine to behave differently (a bigger 
 
 ### Known items for the next release
 
-Tools for building and testing, proposed but not built (details in the Kombat project doc `claude/engine-upgrade-proposal.md`): a playtest lab link, an automatic test run, a one-command release, and a starter kit with a content checker.
+None right now.
 
 ## Testing
 
-Add `?auto&p=0&o=painter&s=bridge` to the URL to jump straight into a fight (fighter index, opponent id, arena id). `window.MK` exposes the game state for automated checks.
+```
+python3 tests/run.py                               every game next to this repo, and a fresh starter game (about 25 minutes)
+python3 tests/run.py ../POTUS-Kombat               one game (about 7 minutes)
+python3 tests/run.py ../POTUS-Kombat --only moves  one kind of check: content, arenas, features, moves, fights, webkit
+```
 
-Open a game with `?perf=1` at the end of its address to show the speed meter under the round timer (frames per second, slowest frame, main-thread and digitizer time per frame, last arena build, announcer sound memory). Since 1.28.1 it shows only on that link and is never remembered, so normal visits never see it. Since 1.29.0 it also shows any errors the game has caught and played through (`MK.errors`). This is the way to measure on a real phone.
+Needs Playwright with Chromium; the `webkit` check also needs WebKitGTK (`apt-get install gir1.2-webkit2-4.1 python3-gi xvfb`) and is skipped without it. Failures stop a release. Notes don't: they point out things like an arena that holds the screen while it is painted, a special that misses a foe who is standing still, or a sound that doesn't exist. How a game feels, sounds and performs on a real phone can't be tested this way.
+
+By hand:
+
+- `?lab=1` opens the Playtest Lab: any fighter, foe and arena, and a button for every special, finisher and win pose. Add `&p=<fighter id>&o=<foe id>&s=<arena id>` to open on a pick.
+- `?auto&p=0&o=painter&s=bridge` jumps straight into a normal fight (fighter index, opponent id, arena id). `window.MK` exposes the game state for automated checks.
+- `?perf=1` shows the speed meter under the round timer: frames per second, slowest frame, main-thread and digitizer time per frame, last arena build, announcer sound memory, and any errors the game has caught and played through (`MK.errors`). This is the way to measure on a real phone.
+
+All three show only on their link and are never remembered.
 
 ## Credits
 

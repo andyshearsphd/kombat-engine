@@ -223,11 +223,13 @@ const STAGES = (() => {
   function live(g, id, t, info) { if (liveFn) liveFn(g, id, t, info || {}); }
   // 1.12.1: fore(g, id, t, info: { cam, W, H, hype }): drawn in screen space over the fighters (a crowd in the foreground)
   function fore(g, id, t, info) { if (foreFn) foreFn(g, id, t, info || {}); }
+  const ids = () => Object.keys(DEFS);   // 1.31: every arena there is
+  function pit(id) { return (DEFS[id] || {}).pit || false; }   // 1.31: an arena's stage fatality without building the arena
   // the view from below for a stage fatality
   function drawBelow(g, W, t, kind) { if (belowFn) belowFn(g, W, t, kind); }
 
   const api = {
-    AW: AWX, H, FLOOR, get, prepare, work, lastBuild: null, onError: null, name, tune, forPair, pairArenas, live, fore, drawBelow, pits,
+    AW: AWX, H, FLOOR, get, prepare, work, lastBuild: null, onError: null, name, tune, forPair, pairArenas, live, fore, drawBelow, pits, pit, ids,
     ROTATION: [],   // arenas the ladder deals out to regular opponents
     SINGLE: [],     // arenas offered in single match
     kit: { R, PI, H, FLOOR, AWX, BW, CX, FY, VY, rand, rr, mk, shade, setSeed: v => { seed = v; }, vg, hgf, glow, shadowRect, speckle, grime, wall, bricks, stucco, stones, win, moon, stars, clouds, fog, treeline, tree, lamp, flag, vignette, pfloor, digitize },

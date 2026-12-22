@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.31.0 (2026-12-22)
+
+Tools for building and testing. Nothing changes on a normal visit.
+
+- **The Playtest Lab:** a link ending in `?lab=1` opens a panel over the game. Pick any fighter, foe and arena, then tap to play any special, basic move, fatality, matchup or stage finisher, boss death scene or win pose right away. PLAY EVERYTHING runs a fighter's whole list. There is slow motion, a foe that stands still or fights back, TRY A FINISHER YOURSELF, and free practice with health that fills back up and no clock. `?lab=1&p=<fighter id>&o=<foe id>&s=<arena id>` opens on a pick. It saves no climb and unlocks no secrets. It is `engine/lab.js`, loaded only on that link.
+- **Tests** (`tests/run.py`): every fighter, boss, arena, special, finisher and win pose in every game next to this repo, plus the engine's own features, in Chromium and (if installed) WebKit.
+- **Content checker** (`tools/check_game.py`): lists what is broken in a game and what a finished one would still need.
+- **Starter kit** (`starter/`, `tools/new_game.py`): a small complete game, two fighters and one arena, copied under a new name with one command.
+- **One-command release** (`tools/release.py`): version numbers, engine copies, the README table, tests, commits and pushes.
+- For tools: `MK.lab` (play one thing at a time), `STAGES.pit(id)` and `STAGES.ids()`.
+
 ## 1.30.0 (2026-12-22)
 
 Speed, applied to all games. Everything looks the same at rest. Times are from test browsers, not a phone; "4x" means the processor was slowed four times.

@@ -20,7 +20,8 @@
   FX.setFloor(FLOOR);
   const AUTO = /auto/.test(location.search);
   // 1.29: the ?v= stamp this page loaded the engine with; it is the version number shown on the title screen
-  const STAMP = (/[?&]v=([\w.-]+)/.exec((document.currentScript && document.currentScript.src) || '') || [])[1] || '';
+  const SRC = (document.currentScript && document.currentScript.src) || '', STAMP = (/[?&]v=([\w.-]+)/.exec(SRC) || [])[1] || '';
+  const LAB = /[?&]lab\b/.test(location.search);   // 1.31: the Playtest Lab, on a link with ?lab=1 only
   // ---------- every GAME setting, with its default. A game's js/config.js sets window.GAME; anything left out keeps the default ----------
   const G = Object.assign({
     // titles and screens
@@ -478,7 +479,7 @@
     const yld = v.def.yieldTo && v.def.yieldTo[a.def.id];
     if (yld) id = yld;
     const vf = vsFatal(a, v);
-    if (a === p1 && !game.demo && vf && vf.id === id && !found.has(id)) { found.add(id); store.set('secrets', [...found]); }
+    if (a === p1 && !game.demo && mode !== 'lab' && vf && vf.id === id && !found.has(id)) { found.add(id); store.set('secrets', [...found]); }
     a.state = 'script'; v.state = 'script'; a.move = null; v.move = null; v.finishing = false;
     projs = [];
     game.banners = [];
@@ -516,6 +517,7 @@
     p1.x = AW / 2 - 80; p2.x = AW / 2 + 80; p1.face = 1; p2.face = -1; p1.px = p1.x; p2.px = p2.x;
     zoom = 1; cam = AW / 2 - W / 2;
     game.phase = 'intro'; game.pt = 0; game.timer = 99;
+    if (mode === 'lab') { game.phase = 'fight'; return; }   // the lab goes straight to it
     banner(CALL.round + ' ' + game.round, { size: 34, life: 1.3, fill: 'gold' });
     say(spoken(CALL.round) + ' ' + ['one', 'two', 'three', 'four', 'five'][Math.min(4, game.round - 1)]);
   }
@@ -535,7 +537,7 @@
   function startMatch() {
     const oppDef = ladder.opps[ladder.rung], meta = (ladder.meta && ladder.meta[ladder.rung]) || {};
     game.kipN = [0, 0]; LATER.length = 0;
-    p1 = newFighter(ROSTER.FIGHTERS[ladder.pick], 0);
+    p1 = newFighter((mode === 'lab' && game.labMe) || ROSTER.FIGHTERS[ladder.pick], 0);
     p2 = newFighter(oppDef, 1); p2.mirror = !!meta.mirror;
     game.pairDef = meta.pair || null; game.firstDef = oppDef;
     // 1.14: get this match's announcer lines ready (names and win calls)
@@ -1667,7 +1669,7 @@
       if (game.pt > 2.0) { game.phase = 'fight'; game.pt = 0; game.fought = false; }
     }
     if (ph === 'fight') {
-      game.timer -= dt;
+      if (mode !== 'lab') game.timer -= dt;
       if (game.timer <= 0) { game.timer = 0; timeUp(); }
     }
     if (ph === 'finish' && game.pt > 6) {
@@ -1678,7 +1680,8 @@
       if (game.script) { game.script.update(dt); if (game.script.done) { const sc = game.script; game.script = null; afterFatality(sc.call); } }
     }
     if (ph === 'tag' && game.pt > 1.5) tagIn();
-    if (ph === 'roundend' && game.pt > 3.6) { game.round++; startRound(); return; }
+    if (mode === 'lab') labKit.tick(dt);
+    if (ph === 'roundend' && game.pt > 3.6) { if (mode === 'lab') { labKit.reset(); return; } game.round++; startRound(); return; }
     if (ph === 'matchend' && game.pt > 4.2) { endMatch(); return; }
     if (ph === 'fatalend' && game.pt > 5.2) { endMatch(); return; }
     if (['fight', 'finish', 'finishwait'].includes(game.phase)) {
@@ -1731,6 +1734,7 @@
   }
   function endMatch() {
     if (game.demo) { endDemo(); return; }
+    if (mode === 'lab') { labKit.reset(); return; }
     const won = game.winner === p1;
     if (mode === 'single') { screen = 'result'; game.pt = 0; SFX.music('menu'); return; }
     if (won) {
@@ -1740,6 +1744,47 @@
       screen = 'ladder'; game.pt = 0; ladder.t0 = null; SFX.music('menu');
     } else { screen = 'continue'; game.pt = 0; SFX.music('menu'); }
   }
+
+  // ---------- 1.31: the Playtest Lab's way in ----------
+  // lab.js (loaded only with ?lab in the address) and the engine's own tests drive the game through MK.lab: put any two
+  // fighters in any arena and play one thing at a time, no ladder, timer or round calls. Health fills back up between
+  // hits, nothing is saved, and when something has played out the two square off again and onIdle() is called.
+  const labKit = {
+    busy: false, onIdle: null, winners: Object.keys(WIN), kinds: ['proj', ...Object.keys(SP2)], get arenas() { return STAGES.ids(); }, t: 0, still: 0, cap: 0,
+    match(me, foe, arena) {
+      mode = 'lab'; game.demo = false; ladder.keep = 0; game.labMe = ROSTER.ALL[me];
+      ladder.opps = [ROSTER.ALL[foe]]; ladder.meta = [{}]; ladder.stages = [arena]; ladder.rung = 0;
+      startMatch(); this.busy = false;
+    },
+    reset() { const was = this.busy; this.busy = false; startMatch(); if (was && this.onIdle) this.onIdle(); },
+    // starts one thing after putting both fighters d apart in the middle of the arena
+    begin(d, cap, fn) {
+      startMatch(); d = Math.max(d, halfW(p1) + halfW(p2));
+      p1.x = p1.px = AW / 2 - d / 2; p2.x = p2.px = AW / 2 + d / 2;
+      this.busy = true; this.t = 0; this.still = 0; this.cap = cap; after(0.35, fn);
+    },
+    // a distance this special reaches from: the near side of where the CPU would use it
+    range(sp) {
+      const g = (sp.mod && sp.mod.range) || 46, r = sp.ai || (sp.kind === 'cgrab' ? (sp.mod && sp.mod.hold === 'pull' ? [60, g + 30] : [0, g + 22]) : AI_RANGE[sp.kind] || [0, 999]);
+      const C = sp.proj && (sp.proj.kind === 'spray' ? { speed: 160, life: 0.5 } : G.projectiles[sp.proj.kind]), reach = C && C.life && C.speed ? C.speed * C.life : 999;
+      if (reach < 170) return reach * 0.8 + 20;   // a short spray
+      return r[1] >= 900 ? Math.max(r[0] + 60, 170) : r[0] + (r[1] - r[0]) * 0.3;
+    },
+    special(sp) { this.begin(sp.kind === 'parry' ? 52 : this.range(sp), 9, () => { startSpecial(p1, sp); if (sp.kind === 'parry') after(0.12, () => startMove(p2, MV.jab)); }); },
+    move(name) { this.begin(name === 'round' ? 60 : 46, 6, () => startMove(p1, MV[name])); },
+    // the same road a real win takes: FINISH HIM for a regular foe, the death scene for a boss who has one
+    finish() { this.begin(80, 60, () => { p1.wins = 1; p1.dmgTaken = 10; p1.hp = 70; p2.hp = 0; ko(p2, p1); }); },
+    fatality(id) { this.begin(80, 60, () => { p1.wins = 2; p1.dmgTaken = 10; p1.hp = 70; p2.hp = 0; game.winner = p1; game.loser = p2; startFatality(p1, p2, id); }); },
+    win() { this.begin(90, 20, () => { p1.wins = 2; p1.dmgTaken = 10; p1.hp = 70; p2.hp = 0; game.winner = p1; game.loser = p2; p2.dead = true; launch(p2, 200, -320); game.phase = 'matchend'; game.pt = 0; winText(p1); }); },
+    tick(dt) {
+      if (game.phase !== 'fight') return;
+      for (const f of [p1, p2]) { if (f.hp < (f.labHp ?? 100) || !actionable(f)) f.labT = 0; else if ((f.labT = (f.labT || 0) + dt) > 0.8) f.hp = 100; f.labHp = f.hp; }
+      if (!this.busy) return;
+      this.t += dt; this.still = actionable(p1) && actionable(p2) && !projs.length && !LATER.length ? this.still + dt : 0;
+      if ((this.t > 0.6 && this.still > 0.45) || this.t > this.cap) this.reset();
+    },
+    store,
+  };
 
   // ---------- rendering ----------
   // matrix afterimages: green silhouettes of the last few frames. Each one is painted once, the first time it
@@ -2617,6 +2662,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') paused = true; });
 
   window.MK = { game, ladder, sel, get p1() { return p1; }, get p2() { return p2; }, get screen() { return screen; }, set screen(v) { screen = v; }, startMatch, newLadder, startFatality, startSpecial, startMove, PS, MV,
-    set paused(v) { paused = v; }, get cam() { return cam; }, set cam(v) { cam = v; }, act, applyHit, contact, tryHit, projs: () => projs, startDemo, popin, get diff() { return diff; }, get errors() { return ERR; }, get climb() { return climb; }, version: VER };
+    set paused(v) { paused = v; }, get cam() { return cam; }, set cam(v) { cam = v; }, act, applyHit, contact, tryHit, projs: () => projs, startDemo, popin, get diff() { return diff; }, get errors() { return ERR; }, get climb() { return climb; }, version: VER, lab: labKit };
+  if (LAB) { const el = document.createElement('script'); el.src = SRC.replace('game.js', 'lab.js'); document.body.appendChild(el); }
   if (AUTO) setTimeout(() => { const q = new URLSearchParams(location.search); ladder.pick = +(q.get('p') || 0); newLadder(); if (q.get('o')) { const o = ROSTER.ALL[q.get('o')]; ladder.opps[0] = o; } if (q.get('s')) ladder.stages[0] = q.get('s'); startMatch(); }, 600);
 })();

@@ -8,7 +8,7 @@
   const NAME = cfg.name || document.title, ICON = cfg.icon || 'icons/icon-180.png', ACC = cfg.accent || '#d8261c', KEY = (cfg.key || 'game') + '-install';
   const ua = navigator.userAgent;
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
-  if (standalone || /[?&]auto/.test(location.search)) return;
+  if (standalone || /[?&](auto|lab)/.test(location.search)) return;
   const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const inApp = /FBAN|FBAV|FB_IAB|Instagram|Snapchat|TikTok|musical_ly|LinkedInApp|Twitter|GSA\//.test(ua);
   const otherBrowser = /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
