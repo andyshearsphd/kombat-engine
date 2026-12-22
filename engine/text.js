@@ -60,6 +60,8 @@ const TXT = (() => {
     if (SPR.size > SPR_MAX) SPR.delete(SPR.keys().next().value);
     return e;
   }
+  // opt.fixed (1.30): letter at opt.size whatever scale it is drawn at, so text that grows or slides is one picture
+  // stretched, not a new one every frame
   function draw(ctx, str, x, y, opt = {}) {
     str = String(str);
     const size = opt.size || 12;
@@ -69,13 +71,13 @@ const TXT = (() => {
     ctx.textBaseline = 'top';
     ctx.lineJoin = 'round';
     const w = ctx.measureText(str).width;
-    if (window.MK_BOXES) { const mt = ctx.measureText(str), sh = opt.shadow !== false ? size * 0.08 + 1 : 0, m = ctx.getTransform(), ax = opt.align === 'center' ? x - w / 2 : opt.align === 'right' ? x - w : x;
+    if (window.MK_BOXES && ctx !== wg) { const mt = ctx.measureText(str), sh = opt.shadow !== false ? size * 0.08 + 1 : 0, m = ctx.getTransform(), ax = opt.align === 'center' ? x - w / 2 : opt.align === 'right' ? x - w : x;
       window.MK_BOXES.push({ k: 'txt', s: str, x0: m.a * ax + m.e, y0: m.d * (y - mt.actualBoundingBoxAscent) + m.f, x1: m.a * (ax + w + sh) + m.e, y1: m.d * (y + mt.actualBoundingBoxDescent + sh) + m.f }); }
     let dx = x;
     if (opt.align === 'center') dx = x - w / 2; else if (opt.align === 'right') dx = x - w;
     ctx.translate(Math.round(dx), Math.round(y));
     const sw = opt.strokeW != null ? opt.strokeW : Math.max(1.5, size * 0.16);
-    const m = ctx.getTransform(), sc = Math.max(1, Math.ceil(Math.hypot(m.a, m.b) * 2 - 0.01) / 2);
+    const m = ctx.getTransform(), sc = opt.fixed ? 1 : Math.max(1, Math.ceil(Math.hypot(m.a, m.b) * 2 - 0.01) / 2);
     if (CACHE && str && (!document.fonts || document.fonts.status === 'loaded')) {
       const e = sprite(ctx, str, size, fam, opt, sw, w, sc);
       ctx.drawImage(e.cv, -e.pad, -e.pad, e.cw, e.ch);
@@ -83,6 +85,16 @@ const TXT = (() => {
     ctx.restore();
     return w;
   }
+  // 1.30: lettering made ahead of time. warm() takes a list of [text, options]; work() makes the next piece (the game
+  // calls it every few frames), so a headline is ready before the moment it slams onto the screen
+  const AHEAD = [];
+  let wg = null;
+  function warm(list) { if (CACHE) for (const j of list) if (!AHEAD.some(a => a[0] === j[0] && a[1].size === j[1].size && a[1].fill === j[1].fill)) AHEAD.push(j); }
+  function work() {
+    if (!AHEAD.length || (document.fonts && document.fonts.status !== 'loaded')) return;
+    if (!wg) { const c = document.createElement('canvas'); c.width = c.height = 1; wg = c.getContext('2d'); }
+    const [str, opt] = AHEAD.shift(); draw(wg, str, 0, 0, opt);
+  }
   const ready = (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('20px Anton'), document.fonts.load('20px Nosifer'), document.fonts.load('20px "Metal Mania"')]).catch(() => {}) : Promise.resolve();
-  return { draw, width, font, ready, GRADS, BLOOD, get cached() { return CACHE; } };
+  return { draw, width, font, ready, warm, work, GRADS, BLOOD, get cached() { return CACHE; } };
 })();

@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.30.0** is about speed, with no change to the look: banners are lettered once and made ahead of time, blood on the floor is one picture instead of hundreds of stains, and the select screens repaint less. Title-screen fighters should pass `cache` to `RIG.digi`, as all three games now do.
+
 **1.29.0** is about never stopping: one bad frame no longer freezes a game, the ladder climb is saved with a RESUME button on the title screen, the title shows a version number, sound sleeps and wakes with the page, and 120 Hz phones do about half the work with countdowns that run at the right speed. All standard, nothing to turn on.
 
 **1.28.1**: the speed meter shows only on a link with `?perf=1` and is no longer remembered, so it no longer turns up in every game on the site.
@@ -64,9 +66,9 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 
 | Game | Repo | Engine version |
 | --- | --- | --- |
-| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.29.0 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.29.0 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.29.0 |
+| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.30.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.30.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.30.0 |
 
 ## Controls
 
@@ -319,7 +321,7 @@ Standing policy: when one game needs the engine to behave differently (a bigger 
 
 ### Known items for the next release
 
-Speed work, measured but not built (details in the Kombat project doc `claude/engine-upgrade-proposal.md`): round-end banners lettered at one size and scaled, title-screen fighters digitized every other frame, unhighlighted portraits repainted less often, floor stains baked into one picture.
+Tools for building and testing, proposed but not built (details in the Kombat project doc `claude/engine-upgrade-proposal.md`): a playtest lab link, an automatic test run, a one-command release, and a starter kit with a content checker.
 
 ## Testing
 

@@ -29,4 +29,4 @@ The shared fighting game engine behind Andy Shears's Muncie Kombat (`andyshearsp
 - When a change affects every game, test every game.
 - Since 1.29 the main loop catches errors and plays on. A caught error still reaches the page's error event once per message, so tests watching page errors see it; `MK.errors` has the count and the latest message.
 - On a real phone, a link ending in `?perf=1` shows the speed meter (only on that link, never remembered, since 1.28.1). Ask Andy for its numbers before and after speed work.
-- The plan for engine work is the project doc `claude/engine-upgrade-proposal.md` (Release 1 is 1.29.0); older measurements are in `claude/engine-performance-audit.md`.
+- The plan for engine work is the project doc `claude/engine-upgrade-proposal.md` (Release 1 is 1.29.0, Release 2 is 1.30.0); older measurements are in `claude/engine-performance-audit.md`.

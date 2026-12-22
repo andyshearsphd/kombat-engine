@@ -6,7 +6,7 @@ const FX = (() => {
   const parts = [], gibs = [], decals = [], props = [], screenDrops = [];
   const { rnd } = RIG.M;
 
-  function reset() { parts.length = 0; gibs.length = 0; decals.length = 0; props.length = 0; screenDrops.length = 0; }
+  function reset() { parts.length = 0; gibs.length = 0; decals.length = 0; props.length = 0; screenDrops.length = 0; if (stained) { dg.clearRect(0, SY, dcv.width, SH); stained = false; } }
   function setFloor(y) { FLOOR = y; }
 
   // ---------- blood ----------
@@ -81,15 +81,28 @@ const FX = (() => {
     for (let i = props.length - 1; i >= 0; i--) { const p = props[i]; p.t = (p.t || 0) + dt; if (p.update) p.update(p, dt); if (p.dead) props.splice(i, 1); }
     for (let i = screenDrops.length - 1; i >= 0; i--) { const d = screenDrops[i]; d.life -= dt; if (d.life <= 0) screenDrops.splice(i, 1); }
   }
+  // stains on the floor. 1.30: each one is painted once, when it lands or spreads, into one picture as wide as the
+  // arena, and that picture is stamped every frame. The list only remembers the last 400, so new blood can spread them.
+  // A stain anywhere but the arena floor (a scene with its own ground) is still drawn one by one.
+  const SY = 204, SH = 44;   // the strip of screen the floor picture covers
+  let dcv = null, dg = null, stained = false;
   function addDecal(x, y, r) {
-    for (const d of decals) if (Math.abs(d.x - x) < d.rx * 0.6 && Math.abs(d.y - y) < 3 && d.rx < 30) { d.rx += r * 0.3; d.ry = Math.min(4.5, d.ry + r * 0.04); return; }
-    decals.push({ x, y, rx: r * 1.6 + 1, ry: Math.max(1, r * 0.45), c: Math.random() < 0.5 ? '#6a0008' : '#8a000c' });
+    for (const d of decals) if (Math.abs(d.x - x) < d.rx * 0.6 && Math.abs(d.y - y) < 3 && d.rx < 30) { d.rx += r * 0.3; d.ry = Math.min(4.5, d.ry + r * 0.04); bake(d); return; }
+    const d = { x, y, rx: r * 1.6 + 1, ry: Math.max(1, r * 0.45), c: Math.random() < 0.5 ? '#6a0008' : '#8a000c', loose: y < SY + 5 || y > SY + SH - 5 };
+    decals.push(d); bake(d);
     if (decals.length > 400) decals.shift();
   }
+  function bake(d) {
+    if (d.loose) return;
+    if (!dcv) { dcv = document.createElement('canvas'); dcv.width = STAGES.AW; dcv.height = SH; dg = dcv.getContext('2d'); dg.translate(0, -SY); }
+    stain(dg, d); stained = true;
+  }
+  function stain(g, d) { g.fillStyle = d.c; g.beginPath(); g.ellipse(d.x, d.y, d.rx, d.ry, 0, 0, PI * 2); g.fill(); g.fillStyle = 'rgba(255,120,120,0.25)'; g.fillRect(d.x - d.rx * 0.4, d.y - d.ry * 0.5, d.rx * 0.5, 0.8); }
 
   // ---------- drawing ----------
   function drawDecals(g) {
-    for (const d of decals) { g.fillStyle = d.c; g.beginPath(); g.ellipse(d.x, d.y, d.rx, d.ry, 0, 0, PI * 2); g.fill(); g.fillStyle = 'rgba(255,120,120,0.25)'; g.fillRect(d.x - d.rx * 0.4, d.y - d.ry * 0.5, d.rx * 0.5, 0.8); }
+    if (stained) g.drawImage(dcv, 0, SY);
+    for (const d of decals) if (d.loose) stain(g, d);
   }
   function drawParts(g) {
     for (const p of parts) {

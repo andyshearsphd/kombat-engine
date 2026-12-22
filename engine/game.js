@@ -526,6 +526,12 @@
     p2 = nf; game.tagNext = null; game.phase = 'fight'; game.pt = 0;
     banner(CALL.next, { size: 22, fill: 'blood', life: 1.4 }); say(spokenName(nf.def)); SFX.gong();
   }
+  // 1.30: the headlines every match uses, lettered a piece at a time from the title screen on (and again at the start
+  // of a match in case they were dropped), so the first banner of its kind doesn't cost a frame
+  const finishCall = d => CALL.finish ? CALL.finish.replace('%s', d.him) : d.him === 'IT' ? 'FINISH IT!' : 'FINISH ' + d.him + '!';
+  const winLine = d => [24, 15].map(size => [d.name + ' ' + CALL.wins, { size, fill: 'gold' }]);
+  const HEADLINES = [1, 2, 3].map(n => [CALL.round + ' ' + n, { size: 34, fill: 'gold' }]).concat([[CALL.fight, { size: 44, fill: 'fire' }]],
+    [...new Set(Object.values(ROSTER.ALL).map(finishCall))].map(s => [s, { size: 34, fill: 'blood' }]), [32, 19].map(size => [CALL.fatality, { size, fill: 'blood', blood: 1 }]), [[CALL.flawless, { size: 12, fill: 'fire' }]]);
   function startMatch() {
     const oppDef = ladder.opps[ladder.rung], meta = (ladder.meta && ladder.meta[ladder.rung]) || {};
     game.kipN = [0, 0]; LATER.length = 0;
@@ -534,6 +540,7 @@
     game.pairDef = meta.pair || null; game.firstDef = oppDef;
     // 1.14: get this match's announcer lines ready (names and win calls)
     SFX.warm([p1.def, p2.def, meta.pair].filter(Boolean).flatMap(d => [spokenName(d), spokenName(d) + ' ' + spoken(CALL.wins)]));
+    TXT.warm(HEADLINES.concat([p1.def, p2.def, meta.pair].filter(Boolean).flatMap(winLine)));
     const lv = ladder.rung / Math.max(1, ladder.opps.length - 1);
     p2.cpu.lvl = oppDef.cpuLvl != null ? oppDef.cpuLvl : mode === 'single' ? (oppDef.boss ? 0.6 : 0.38) : oppDef.boss ? 0.55 + lv * 0.2 : 0.12 + lv * 0.5;
     if (!game.demo) p2.cpu.lvl = Math.min(0.97, p2.cpu.lvl * DIFF[diff].cpu);   // 1.11: the difficulty setting
@@ -952,7 +959,7 @@
     if (!['jump', 'air', 'attack'].includes(f.state) || (f.state === 'attack' && f.move && f.move.lunge)) f.x += f.vx * dt;
     if (f.finishing && ['idle', 'walk', 'crouch', 'block', 'cblock'].includes(f.state)) {
       if (f.bossDie) bossDeath(f);
-      else { f.state = 'dizzy'; f.st = 0; game.phase = 'finish'; game.pt = 0; const fc = CALL.finish ? CALL.finish.replace('%s', f.def.him) : f.def.him === 'IT' ? 'FINISH IT!' : 'FINISH ' + f.def.him + '!'; banner(fc, { size: 34, fill: 'blood', life: 2.2 }); say(spoken(fc)); }
+      else { f.state = 'dizzy'; f.st = 0; game.phase = 'finish'; game.pt = 0; const fc = finishCall(f.def); banner(fc, { size: 34, fill: 'blood', life: 2.2 }); say(spoken(fc)); }
     }
   }
   function updateAttack(f, o, dt) {
@@ -1909,8 +1916,11 @@
       const du = b.dock ? ease((b.t - (b.hold || 0.9)) / 0.35) : 0, by = b.dock ? lerp(b.y, b.dock.y, du) : b.y, bs = b.dock ? lerp(b.size, b.dock.size, du) : b.size;
       ctx.globalAlpha = clamp(a, 0, 1);
       if (b.dock && du > 0) { ctx.fillStyle = `rgba(0,0,0,${0.35 * du})`; ctx.fillRect(0, by - bs * 0.62, W, bs * 1.24); }
-      TXT.draw(ctx, b.str, b.x != null ? b.x : W / 2, by - (bs * sc) / 2, { size: Math.round(bs * sc), align: 'center', fill: b.fill, blood: b.blood });
-      if (b.drip) { ctx.fillStyle = '#9a000c'; const w = TXT.width(ctx, b.str, bs, b.blood ? TXT.BLOOD : null); for (let i = 0; i < 9; i++) { const x = W / 2 - w / 2 + (i + 0.5) * w / 9; ctx.fillRect(x, by + bs * 0.45, 2, Math.min(bs * 0.5, b.t * 14 * (1 + (i * 7) % 5 / 3))); } }
+      // 1.30: lettered once at its full size (and once at its docked size); in between, that picture is stretched
+      const sz = du >= 1 ? b.dock.size : b.size, z = bs * sc / sz, bx = b.x != null ? b.x : W / 2;
+      if (Math.abs(z - 1) < 0.001) TXT.draw(ctx, b.str, bx, by - sz / 2, { size: sz, align: 'center', fill: b.fill, blood: b.blood });
+      else { ctx.save(); ctx.translate(bx, by); ctx.scale(z, z); TXT.draw(ctx, b.str, 0, -sz / 2, { size: sz, align: 'center', fill: b.fill, blood: b.blood, fixed: true }); ctx.restore(); }
+      if (b.drip) { ctx.fillStyle = '#9a000c'; if (b.w == null) b.w = TXT.width(ctx, b.str, b.size, b.blood ? TXT.BLOOD : null) / b.size; const w = b.w * bs; for (let i = 0; i < 9; i++) { const x = W / 2 - w / 2 + (i + 0.5) * w / 9; ctx.fillRect(x, by + bs * 0.45, 2, Math.min(bs * 0.5, b.t * 14 * (1 + (i * 7) % 5 / 3))); } }
       ctx.globalAlpha = 1;
     }
     if (game.toasty > 0) {
@@ -2166,11 +2176,11 @@
     if (!bioDrag.moved) { const i = Math.floor((bioDrag.y0 - BIO_LIST.y + bioScroll) / BIO_ROW), n = bioList().length; if (i >= 0 && i < n && i !== bioPick) { bioPick = i; SFX.blip(); } }
     bioDrag = null; return true;
   }
-  // portraits are kept as small pictures: the highlighted one is repainted every frame, the rest every third
-  // frame, staggered so only a third of the grid repaints at once (the heads still blink and sway). Screens with
+  // portraits are kept as small pictures: the highlighted one is repainted every frame, the rest every eighth
+  // frame (third before 1.30), staggered so only an eighth of the grid repaints at once (the heads still blink and sway). Screens with
   // many portraits refresh them all first (freshen), then stamp them all. The little canvases stay in ordinary memory
   // (willReadFrequently), which keeps stamping them cheap.
-  const PORTS = new Map(), PORT_EVERY = 3;
+  const PORTS = new Map(), PORT_EVERY = 8;
   // digitize caches for fighters shown on menu screens (kept per slot, keyed by fighter)
   const MENU_DC = { spot: {}, a: {}, b: {}, c: {}, end: {} };
   const plainAt = (g, x, y) => { const m = g.getTransform(); return m.a === 1 && m.d === 1 && !m.b && !m.c && x === Math.round(x) && y === Math.round(y); };
@@ -2522,7 +2532,7 @@
   elBtn.B.style.cssText = 'right: calc(56px + env(safe-area-inset-right)); bottom: calc(124px + env(safe-area-inset-bottom));';
 
   // ---------- main loop ----------
-  let last = performance.now(), acc = 0, lastDraw = 0;
+  let last = performance.now(), acc = 0, lastDraw = 0, drawnN = 0;
   const STEP = 1 / 60;
   // Phones round their clocks (Safari to a whole millisecond), so a refresh that is within a hair of a 60 or 120 Hz
   // beat counts as exactly on it. Without that, some fights fell into a rhythm of no step, then two.
@@ -2551,6 +2561,7 @@
       try { if (torn) mend(); render(); } catch (e) { torn = true; if (screen !== 'play') ok = false; report(e); }
     }
     if (screen !== 'play') { try { STAGES.work(6); } catch (e) { report(e); } }   // 1.14: arenas being built ahead get a slice of each menu frame
+    if (draw && ++drawnN % 4 === 0) TXT.work();   // 1.30: one headline made ahead every few frames
     if (draw && PERF) { perfMeter(now, now - lastDraw, performance.now() - t0); lastDraw = now; }
     if (ok) { if (n) badT = 0; } else if ((badT += dt) > 6) { badT = 0; try { rescue(); } catch (e) { report(e); screen = 'title'; } }
   }
@@ -2601,6 +2612,7 @@
     if (ERR.n) { const m = 'ERRORS ' + ERR.n + ': ' + ERR.last.slice(0, 90), w2 = g.measureText(m).width + 8; g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect((W - w2) / 2, 35, w2, 11); g.fillStyle = '#ff8070'; g.fillText(m, W / 2, 43.5); }
     g.restore();
   }
+  TXT.warm(HEADLINES);
   TXT.ready.then(() => { last = performance.now(); requestAnimationFrame(frame); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') paused = true; });
 

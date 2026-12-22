@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.30.0 (2026-12-22)
+
+Speed, applied to all games. Everything looks the same at rest. Times are from test browsers, not a phone; "4x" means the processor was slowed four times.
+
+- **Banners** are lettered once at full size (and once at their docked size) and that picture is stretched while they slam in and slide, instead of being lettered again at a new size every frame. The headlines every match uses (rounds, FIGHT!, FINISH, FATALITY, flawless and both fighters' win lines) are made ahead of time, one every few frames, from the title screen on. Lettering at a round end: 578 to 39 ms (POTUS Kombat, 4x) and, in WebKit, about 200 to 40 ms with no frame over 8 ms (was 8 to 10). New: `TXT.warm(list)`, `TXT.work()` and the `fixed` option of `TXT.draw`.
+- **Small banners** (under size 13, like FLAWLESS VICTORY) keep one typeface while they slam in. They used to start in the headline font and switch.
+- **Blood on the floor** is painted once into a picture as wide as the arena when it lands or spreads, and that picture is stamped, instead of up to 400 stains being redrawn every frame (about 5 ms down to 1 in both test browsers). Stains past the 400th now stay until the round ends instead of the oldest ones vanishing.
+- **Fighter and opponent select:** the heads that aren't highlighted are repainted every eighth frame instead of every third.
+- Games: give a title-screen fighter's `RIG.digi` call a `cache` (and `key: 'title'`) so it is redrawn every other frame, as in a fight. All three games now do.
+
 ## 1.29.0 (2026-12-22)
 
 Fixes and safety, applied to all games. Nothing about how a fight looks or plays changes.
