@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.29.0** is about never stopping: one bad frame no longer freezes a game, the ladder climb is saved with a RESUME button on the title screen, the title shows a version number, sound sleeps and wakes with the page, and 120 Hz phones do about half the work with countdowns that run at the right speed. All standard, nothing to turn on.
+
 **1.28.1**: the speed meter shows only on a link with `?perf=1` and is no longer remembered, so it no longer turns up in every game on the site.
 
 **1.28.0** adds `mod.tether` (a visible tongue or rope on grab specials), `mod.pullDaze`, and the sounds `croak`, `bleat`, `coyote`, `flame` and `sizzle`.
@@ -36,7 +38,7 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 **1.16.0** adds `GAME.oneEye`: side-profile human heads drawn with `KIT.humanHead` show one eye instead of the 3/4 view's two. A head can also set `oneEye` itself. Off by default, so Muncie Kombat and POTUS Kombat look the same.
 
-**1.15.0** draws each piece of lettering once and reuses it instead of redrawing headlines every frame, a suspect for the slowdowns a real phone showed on the arena picker and under round-end banners. It looks the same. `?txt=0` and `?txt=1` switch it off and on so the speed meter can compare.
+**1.15.0** draws each piece of lettering once and reuses it instead of redrawing headlines every frame, a suspect for the slowdowns a real phone showed on the arena picker and under round-end banners. It looks the same. A link ending in `?txt=0` turns it off so the speed meter can compare (since 1.29.0 on that link only, never remembered).
 
 **1.14.0** is about speed and memory, with no change to how anything looks or plays: a speed meter for checking on a real phone (`?perf=1`), arenas built ahead on the ladder screen so fights start without a freeze, at most six built arenas kept, and announcer clips decoded only when needed with their trailing silence trimmed (sound memory down from about 22 to 25 MB to under 5 MB). See CHANGELOG.md.
 
@@ -62,9 +64,9 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 
 | Game | Repo | Engine version |
 | --- | --- | --- |
-| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.28.1 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.28.1 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.28.1 |
+| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.29.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.29.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.29.0 |
 
 ## Controls
 
@@ -140,8 +142,9 @@ The page also needs the elements `engine/game.js` drives: `#game` (canvas), `#co
 1. Make a new repo with GitHub Pages turned on.
 2. Copy Muncie Kombat's `index.html`, `manifest.webmanifest` and `icons/` into it, and change the title, the rotate-your-phone text, the `data-name`/`data-key`/`data-accent` on the `install.js` tag, and the icons.
 3. From this repo, run `tools/sync.sh ../New-Game` to copy the engine in.
-4. Write the four content files in `js/`, described below. Muncie Kombat's versions are complete working examples.
-5. Open it with `?auto&p=0&o=<opponent id>&s=<arena id>` to jump straight into a fight while building.
+4. Put the same `?v=` stamp on every script and css tag in `index.html` and raise it with every push: phones then fetch the new files, and the title screen shows it as the version number.
+5. Write the four content files in `js/`, described below. Muncie Kombat's versions are complete working examples.
+6. Open it with `?auto&p=0&o=<opponent id>&s=<arena id>` to jump straight into a fight while building.
 
 ## What a game provides
 
@@ -266,6 +269,7 @@ window.GAME = {
   // titles and screens
   title: 'MUNCIE KOMBAT',
   subtitle: 'A PURPLE HIPPO ARCADE GAME',  // line under the title
+  version: '1.0',                          // 1.29: replaces the version number on the title; left out, it is the ?v= stamp on the script tags
   kicker: "PURPLE HIPPO ARCADE'S",         // small line stacked above the title
   titleScene(g, W, H, t) { },              // paints a picture behind the title; the title moves to the top and the emblem is skipped
   titleStack: true,                        // with titleScene: one title word per line
@@ -315,13 +319,13 @@ Standing policy: when one game needs the engine to behave differently (a bigger 
 
 ### Known items for the next release
 
-None right now.
+Speed work, measured but not built (details in the Kombat project doc `claude/engine-upgrade-proposal.md`): round-end banners lettered at one size and scaled, title-screen fighters digitized every other frame, unhighlighted portraits repainted less often, floor stains baked into one picture.
 
 ## Testing
 
 Add `?auto&p=0&o=painter&s=bridge` to the URL to jump straight into a fight (fighter index, opponent id, arena id). `window.MK` exposes the game state for automated checks.
 
-Open a game with `?perf=1` at the end of its address to show the speed meter under the round timer (frames per second, slowest frame, main-thread and digitizer time per frame, last arena build, announcer sound memory). Since 1.28.1 it shows only on that link and is never remembered, so normal visits never see it. This is the way to measure on a real phone.
+Open a game with `?perf=1` at the end of its address to show the speed meter under the round timer (frames per second, slowest frame, main-thread and digitizer time per frame, last arena build, announcer sound memory). Since 1.28.1 it shows only on that link and is never remembered, so normal visits never see it. Since 1.29.0 it also shows any errors the game has caught and played through (`MK.errors`). This is the way to measure on a real phone.
 
 ## Credits
 

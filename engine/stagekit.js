@@ -183,7 +183,13 @@ const STAGES = (() => {
   let job = null;
   function stepJob() {
     const keep = seed; seed = job.seed;
-    const t = performance.now(), r = job.it.next();
+    const t = performance.now(); let r;
+    try { r = job.it.next(); } catch (e) {
+      // 1.29: an arena that fails to paint is replaced by the fallback arena instead of stopping the game
+      const bad = job.id; job = null; seed = keep;
+      if (bad === FALLBACK || !api.onError) throw e;
+      api.onError(e); cache[bad] = get(FALLBACK); touch(bad); return;
+    }
     job.seed = seed; seed = keep; job.ms += performance.now() - t;
     if (r.done) { cache[job.id] = r.value; touch(job.id); api.lastBuild = { id: job.id, ms: Math.round(job.ms) }; job = null; }
   }
@@ -221,7 +227,7 @@ const STAGES = (() => {
   function drawBelow(g, W, t, kind) { if (belowFn) belowFn(g, W, t, kind); }
 
   const api = {
-    AW: AWX, H, FLOOR, get, prepare, work, lastBuild: null, name, tune, forPair, pairArenas, live, fore, drawBelow, pits,
+    AW: AWX, H, FLOOR, get, prepare, work, lastBuild: null, onError: null, name, tune, forPair, pairArenas, live, fore, drawBelow, pits,
     ROTATION: [],   // arenas the ladder deals out to regular opponents
     SINGLE: [],     // arenas offered in single match
     kit: { R, PI, H, FLOOR, AWX, BW, CX, FY, VY, rand, rr, mk, shade, setSeed: v => { seed = v; }, vg, hgf, glow, shadowRect, speckle, grime, wall, bricks, stucco, stones, win, moon, stars, clouds, fog, treeline, tree, lamp, flag, vignette, pfloor, digitize },

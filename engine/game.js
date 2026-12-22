@@ -19,11 +19,14 @@
   const tapTwice = (f, k) => { const t = game.time; f.hist = [{ k, t }, { k: 'N', t }, { k, t }]; };  // CPU: a double tap for motion()
   FX.setFloor(FLOOR);
   const AUTO = /auto/.test(location.search);
+  // 1.29: the ?v= stamp this page loaded the engine with; it is the version number shown on the title screen
+  const STAMP = (/[?&]v=([\w.-]+)/.exec((document.currentScript && document.currentScript.src) || '') || [])[1] || '';
   // ---------- every GAME setting, with its default. A game's js/config.js sets window.GAME; anything left out keeps the default ----------
   const G = Object.assign({
     // titles and screens
     title: 'KOMBAT',          // the game's name, on the title and ending screens
     subtitle: '',             // line under the title
+    version: null,            // 1.29: the version number on the title screen; left out, it is the ?v= stamp on the script tags ('' hides it)
     kicker: null,             // small line stacked above the title
     titleScene: null,         // (g, W, H, t) paints a picture behind the title; the title moves to the top and the emblem is skipped
     titleStack: false,        // with titleScene: one title word per line
@@ -202,7 +205,7 @@
   const PARRY_HIT = { dmg: 9, fx: 'knock', vy: -360, vx: 280, spin: 0, snd: 'clang' };
 
   // ---------- state ----------
-  let screen = 'title', paused = false, mode = 'ladder';
+  let screen = 'title', paused = false, mode = 'ladder', drawn = false;
   const game = { phase: 'intro', pt: 0, round: 1, timer: 99, time: 0, freeze: 0, shake: 0, flash: 0, banners: [], bubbles: [], toasty: 0, scene: null, script: null, pops: [], demo: false };
   // 1.11: saved settings and discovered secrets
   const saveKey = (G.muteKey || 'kombat') + '_';
@@ -219,6 +222,27 @@
     after(delay, () => { game.pops.push({ P: P0, t: 0, life: P0.life || 2.2 }); if (P0.sfx && SFX[P0.sfx]) SFX[P0.sfx](); else SFX.squeak(); });
   }
   const ladder = { pick: 0, opps: [], rung: 0, stages: [] };
+  // 1.29: the ladder climb is saved after every win, so closing or reloading the page doesn't lose it. The title
+  // screen offers RESUME while there is one. It ends when the ladder is won or the CONTINUE countdown runs out.
+  let climb = (c => c && Array.isArray(c.opps) && Array.isArray(c.stages) && Array.isArray(c.meta) && c.opps.length === c.stages.length && c.opps.length === c.meta.length &&
+    c.rung > 0 && c.rung < c.opps.length && ROSTER.FIGHTERS.some(f => f.id === c.me) ? c : null)(store.get('climb', null));
+  function saveClimb() {
+    if (AUTO || mode !== 'ladder' || ladder.rung < 1 || ladder.rung >= ladder.opps.length) return;
+    climb = { me: ROSTER.FIGHTERS[ladder.pick].id, rung: ladder.rung, opps: ladder.opps.map(o => o.id), stages: ladder.stages.slice(),
+      meta: ladder.opps.map((o, i) => { const m = (ladder.meta && ladder.meta[i]) || {}; return m.mirror ? { mirror: true } : m.pair ? { pair: m.pair.id } : {}; }) };
+    store.set('climb', climb);
+  }
+  function dropClimb() { if (AUTO || mode !== 'ladder') return; climb = null; store.set('climb', null); }
+  function resumeClimb() {
+    const c = climb; mode = 'ladder'; ladder.keep = 0;
+    ladder.pick = sel.i = ROSTER.FIGHTERS.findIndex(f => f.id === c.me);
+    newLadder();
+    // the same opponents and arenas as before; if an update took one of them out, a fresh ladder at the same step
+    const opps = c.opps.map(id => ROSTER.ALL[id]), meta = c.meta.map(m => m.pair ? { pair: ROSTER.ALL[m.pair] } : m);
+    if (opps.every(Boolean) && meta.every(m => !('pair' in m) || m.pair)) { ladder.opps = opps; ladder.meta = meta; ladder.stages = c.stages.slice(); }
+    ladder.rung = Math.min(c.rung, ladder.opps.length - 1); ladder.scanned = true; ladder.t0 = null;
+    SFX.gong(); SFX.music('menu'); game.pt = 0; screen = 'ladder';
+  }
   let p1 = null, p2 = null, projs = [], stage = null, cam = 0, zoom = 1, camDY = 0;
   const sel = { i: 0, o: 0, s: 0 };
   let ui = [];
@@ -1704,7 +1728,8 @@
     if (mode === 'single') { screen = 'result'; game.pt = 0; SFX.music('menu'); return; }
     if (won) {
       ladder.rung++;
-      if (ladder.rung >= ladder.opps.length) { screen = 'ending'; game.pt = 0; SFX.music(G.endingTune ? 'ending' : 'menu'); return; }
+      saveClimb();
+      if (ladder.rung >= ladder.opps.length) { dropClimb(); screen = 'ending'; game.pt = 0; SFX.music(G.endingTune ? 'ending' : 'menu'); return; }
       screen = 'ladder'; game.pt = 0; ladder.t0 = null; SFX.music('menu');
     } else { screen = 'continue'; game.pt = 0; SFX.music('menu'); }
   }
@@ -1971,7 +1996,8 @@
     g.fillStyle = '#9a000c'; for (let i = 0; i < 4; i++) g.fillRect(-6 + i * 5, r * 0.55, 2, 4 + ((t * 6 + i * 3) % 8));
     g.restore();
   }
-  let titleT = 0;
+  let titleT = 0, titleBad = false;
+  const VER = G.version != null ? String(G.version) : STAMP;
   // 1.11: demo mode: two random fighters, CPU vs CPU, in a random arena. Any tap or key goes back to the title.
   function startDemo() {
     titleT = 0; const F = ROSTER.FIGHTERS, a = (Math.random() * F.length) | 0; let b = a; while (b === a) b = (Math.random() * F.length) | 0;
@@ -1985,7 +2011,7 @@
     bgDark(); ui = [];
     const t = game.time;
     // GAME.titleScene(g, W, H, t) paints a picture behind the title; the title then sits at the top instead of under an emblem
-    if (G.titleScene) {
+    if (G.titleScene && !titleBad) {
       G.titleScene(ctx, W, H, t);
       // GAME.kicker, optional: a small line stacked above the title ("A STUDIO PRESENTS")
       // GAME.titleStack, optional: the title's words stacked one per line ("BIG" over "FIGHT")
@@ -1998,7 +2024,7 @@
       ky += (lines.length - 1) * step + (ts - 40);
       if (G.subtitle) TXT.draw(ctx, G.subtitle, W / 2, 48 + ky, { size: 10, align: 'center', fill: 'gold' });
     } else {
-      emblem(ctx, W / 2, 84, 42, t);
+      if (!titleBad) emblem(ctx, W / 2, 84, 42, t);
       if (G.kicker) TXT.draw(ctx, G.kicker, W / 2, 112, { size: 13, align: 'center', fill: 'gold' });
       TXT.draw(ctx, G.title, W / 2, 128, { size: 44, align: 'center', fill: 'fire' });
       if (G.subtitle) TXT.draw(ctx, G.subtitle, W / 2, 180, { size: 10, align: 'center', fill: 'purple' });
@@ -2011,9 +2037,10 @@
     // the difficulty button, bottom right, with a small DIFFICULTY label over it
     TXT.draw(ctx, 'DIFFICULTY', W - 37, H - 40, { size: 9, align: 'center', fill: 'gold' });
     uiButton(DIFF[diff].name, W - 70, H - 25, 66, 21, () => { diff = (diff + 1) % DIFF.length; store.set('difficulty', diff); SFX.blip(); titleT = 0; }, 'gold', 11);
-    // 1.11: left alone on the title screen, the game plays a CPU vs CPU demo fight
-    titleT += 1 / 60;
-    if (titleT > 20) startDemo();
+    // 1.29: a saved climb, picked up where it was left
+    if (climb) uiButton('RESUME ' + (climb.rung + 1) + ' OF ' + climb.opps.length, W / 2 + 8, 171, 144, 21, resumeClimb, 'gold', 12);
+    // 1.29: the version, over ABOUT in the bottom left corner
+    if (VER) TXT.draw(ctx, 'V' + VER, 30, H - 40, { size: 9, align: 'center', fill: 'gold' });
     // 1.9.3: GAME.about, optional: an ABOUT button in the corner opens a page of the game maker's own words
     if (G.about) uiButton('ABOUT', 4, H - 25, 52, 21, () => { SFX.gong(); screen = 'about'; }, 'gold', 11);
     grit();
@@ -2246,7 +2273,7 @@
     if (mode === 'single') { screen = 'opp'; return; }
     const keep = ladder.keep; newLadder(); screen = 'ladder'; game.pt = 0; ladder.t0 = null;
     // 1.12.4 ladderKeep: a fighter changed partway up gets their own ladder, picked up at the same step
-    if (keep) { ladder.rung = Math.min(keep, ladder.opps.length - 1); ladder.scanned = true; ladder.keep = 0; }
+    if (keep) { ladder.rung = Math.min(keep, ladder.opps.length - 1); ladder.scanned = true; ladder.keep = 0; saveClimb(); }
   }
   // ---------- single match: pick the opponent, then the arena ----------
   // 1.10: ROSTER.EXTRAS are opponents for single match only (a practice dummy), never playable or on the ladder
@@ -2413,7 +2440,6 @@
     TXT.draw(ctx, 'CONTINUE?', W / 2, 60, { size: 34, align: 'center', fill: 'blood' });
     TXT.draw(ctx, String(left), W / 2, 104, { size: 48, align: 'center', fill: 'gold' });
     TXT.draw(ctx, 'TAP TO KEEP FIGHTING', W / 2, 170, { size: 14, align: 'center', fill: 'white' });
-    if (game.pt > 10) { screen = 'title'; return; }
     ui.push({ x: 0, y: 0, w: W, h: H, fn: () => { SFX.gong(); startMatch(); } });
   }
   function renderEnding() {
@@ -2425,7 +2451,6 @@
     if (G.endingScene) {
       G.endingScene(g, W, H, t, def, { R, P, PS, TXT, FLOOR });
       if (game.pt > 2.5) ui.push({ x: 0, y: 0, w: W, h: H, fn: () => { FX.reset(); screen = 'title'; } });
-      game.pt += 1 / 60;
       grit();
       return;
     }
@@ -2437,7 +2462,6 @@
     TXT.draw(g, G.title, W / 2, 62, { size: 24, align: 'center', fill: 'blood' });
     if (G.endingLine) TXT.draw(g, G.endingLine, W / 2, 214, { size: 9, align: 'center', fill: 'gold', italic: false });
     if (game.pt > 2.5) ui.push({ x: 0, y: 0, w: W, h: H, fn: () => { FX.reset(); screen = 'title'; } });
-    game.pt += 1 / 60;
     grit();
   }
   function renderPause() {
@@ -2474,7 +2498,7 @@
     if (screen === 'opp') return renderOpp();
     if (screen === 'arena') return renderArena();
     if (screen === 'result') return renderResult();
-    if (screen === 'continue') { game.pt += 1 / 60; return renderContinue(); }
+    if (screen === 'continue') return renderContinue();
     if (screen === 'ending') return renderEnding();
     renderPlay();
   }
@@ -2483,7 +2507,7 @@
   function resize() {
     const vw = window.innerWidth, vh = window.innerHeight;
     W = Math.round(clamp(H * vw / vh, 400, 540));
-    cv.width = W; cv.height = H;
+    cv.width = W; cv.height = H; drawn = false;
     let cw = vw, ch = vw * H / W;
     if (ch > vh) { ch = vh; cw = vh * W / H; }
     cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
@@ -2498,22 +2522,62 @@
   elBtn.B.style.cssText = 'right: calc(56px + env(safe-area-inset-right)); bottom: calc(124px + env(safe-area-inset-bottom));';
 
   // ---------- main loop ----------
-  let last = performance.now(), acc = 0;
+  let last = performance.now(), acc = 0, lastDraw = 0;
   const STEP = 1 / 60;
+  // Phones round their clocks (Safari to a whole millisecond), so a refresh that is within a hair of a 60 or 120 Hz
+  // beat counts as exactly on it. Without that, some fights fell into a rhythm of no step, then two.
+  function onBeat(gap) { const k = Math.round(gap * 120 / 1000); return k && Math.abs(gap - k * 1000 / 120) < 1.2 ? k * STEP / 2 : gap / 1000; }
+  // the clocks of the screens outside a fight (1.29: counted in game time, so they run right on any screen)
+  function menuStep(dt) {
+    game.time += dt;
+    if (screen === 'title') { titleT += dt; if (titleT > 20) startDemo(); }   // 1.11: left alone, the title plays a CPU vs CPU demo fight
+    if (screen === 'ending') game.pt += dt;
+    if (screen === 'continue') { game.pt += dt; if (game.pt > 10) { if (ladder.rung > 0) dropClimb(); screen = 'title'; } }   // a loss in the very first fight leaves an older saved climb alone
+  }
   function frame(now) {
-    const gap = now - last, dt = Math.min(0.1, gap / 1000); last = now;
+    requestAnimationFrame(frame);   // 1.29: asked for first, so an error further down can't end the game
+    const gap = now - last, dt = Math.min(0.1, onBeat(gap)); last = now;
     const t0 = performance.now();
     acc += dt * (window.MK_SPEED || 1);
-    let n = 0;
-    while (acc >= STEP && n < 40) { if (screen !== 'play') game.time += STEP; step(STEP); acc -= STEP; n++; }
+    let n = 0, ok = true;
+    try {
+      while (acc >= STEP - 1e-6 && n < 40) { acc -= STEP; n++; if (screen !== 'play') menuStep(STEP); step(STEP); }
+    } catch (e) { ok = false; report(e); }
     if (n >= 40) acc = 0;
-    render();
-    if (screen !== 'play') STAGES.work(6);   // 1.14: arenas being built ahead get a slice of each menu frame
-    if (PERF) perfMeter(now, gap, performance.now() - t0);
-    requestAnimationFrame(frame);
+    // 1.29: drawn only when the game has moved, so a 120 Hz screen doesn't paint every picture twice
+    const draw = n > 0 || !drawn;
+    if (draw) {
+      drawn = true;
+      try { if (torn) mend(); render(); } catch (e) { torn = true; if (screen !== 'play') ok = false; report(e); }
+    }
+    if (screen !== 'play') { try { STAGES.work(6); } catch (e) { report(e); } }   // 1.14: arenas being built ahead get a slice of each menu frame
+    if (draw && PERF) { perfMeter(now, now - lastDraw, performance.now() - t0); lastDraw = now; }
+    if (ok) { if (n) badT = 0; } else if ((badT += dt) > 6) { badT = 0; try { rescue(); } catch (e) { report(e); screen = 'title'; } }
   }
+  // ---------- 1.29: when something goes wrong ----------
+  // An error in one frame costs that frame, not the game. Each different error is reported once to the browser's
+  // console, and the speed meter (?perf=1) shows the count and the latest one.
+  const ERR = { n: 0, last: '', seen: new Set() };
+  let torn = false, badT = 0;
+  function report(e) {
+    ERR.n++; ERR.last = String((e && e.message) || e);
+    if (ERR.seen.has(ERR.last)) return;
+    ERR.seen.add(ERR.last);
+    if (window.reportError) window.reportError(e); else console.error(e);
+  }
+  // drawing that stopped halfway can leave a clip or a tint behind; this puts every shared surface back to fresh
+  function mend() { torn = false; cv.width = W; R.digi.reset(); PORTS.clear(); gcv = null; for (const f of [p1, p2]) if (f) { f.trail = []; f.ghostPool = null; } }
+  // the same trouble for six seconds running: finish the match if it is already decided, or go back to the title.
+  // If the title's own picture is the trouble, the plain title is used.
+  function rescue() {
+    if (screen === 'play' && game.winner && !game.demo && ['fatality', 'fatalend', 'matchend', 'finishwait'].includes(game.phase)) { game.script = null; endMatch(); return; }
+    if (screen === 'title') titleBad = true;
+    game.demo = false; paused = false; LATER.length = 0; FX.reset(); titleT = 0; screen = 'title'; SFX.music('menu');
+  }
+  STAGES.onError = report;
   // 1.14: a speed meter for checking on a real phone: frames per second, the slowest frame, main-thread time per
   // frame, the digitizer's share of it, the last arena build and the announcer's sound memory, refreshed each second.
+  // 1.29: FPS counts pictures actually drawn, so a 120 Hz phone reads 60.
   // 1.28.1: only on a link that asks for it (?perf=1), never remembered, so it can't show up in another game on the
   // same site or on a later visit. The setting older versions saved is cleared.
   const PERF = (() => {
@@ -2534,12 +2598,13 @@
     g.font = '8px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     const w = g.measureText(PM.line).width + 8;
     g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect((W - w) / 2, 23, w, 11); g.fillStyle = '#80ff90'; g.fillText(PM.line, W / 2, 31.5);   // under the round timer, clear of PAUSE
+    if (ERR.n) { const m = 'ERRORS ' + ERR.n + ': ' + ERR.last.slice(0, 90), w2 = g.measureText(m).width + 8; g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect((W - w2) / 2, 35, w2, 11); g.fillStyle = '#ff8070'; g.fillText(m, W / 2, 43.5); }
     g.restore();
   }
   TXT.ready.then(() => { last = performance.now(); requestAnimationFrame(frame); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') paused = true; });
 
   window.MK = { game, ladder, sel, get p1() { return p1; }, get p2() { return p2; }, get screen() { return screen; }, set screen(v) { screen = v; }, startMatch, newLadder, startFatality, startSpecial, startMove, PS, MV,
-    set paused(v) { paused = v; }, get cam() { return cam; }, set cam(v) { cam = v; }, act, applyHit, contact, tryHit, projs: () => projs, startDemo, popin, get diff() { return diff; } };
+    set paused(v) { paused = v; }, get cam() { return cam; }, set cam(v) { cam = v; }, act, applyHit, contact, tryHit, projs: () => projs, startDemo, popin, get diff() { return diff; }, get errors() { return ERR; }, get climb() { return climb; }, version: VER };
   if (AUTO) setTimeout(() => { const q = new URLSearchParams(location.search); ladder.pick = +(q.get('p') || 0); newLadder(); if (q.get('o')) { const o = ROSTER.ALL[q.get('o')]; ladder.opps[0] = o; } if (q.get('s')) ladder.stages[0] = q.get('s'); startMatch(); }, 600);
 })();

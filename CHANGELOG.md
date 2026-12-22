@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.29.0 (2026-12-22)
+
+Fixes and safety, applied to all games. Nothing about how a fight looks or plays changes.
+
+- **One bad frame no longer freezes the game.** The next frame is asked for before anything else runs, and an error in the game's logic, drawing or arena building costs that frame only. Half-finished drawing surfaces are put back to fresh. If the same trouble lasts six seconds straight, a match that was already decided is finished and counted, and anything else goes back to the title. An arena that can't be painted is replaced by the fallback arena, and a title picture that can't be painted by the plain title. Each different error is reported once to the console (tests still see it as a page error), `MK.errors` counts them, and the speed meter (`?perf=1`) shows the count and the latest one in red.
+- **A version number on the title screen**, over ABOUT in the bottom left corner. It is the `?v=` stamp the page really loaded the engine with, so it can't be forgotten or go out of step. `GAME.version` replaces it (`''` hides it).
+- **The ladder climb is saved** after every win, and when a new fighter takes over partway. The title screen shows RESUME 13 OF 24 over ARCADE LADDER while there is one. It keeps the fighter, step, opponents, order and arenas. Winning the ladder or letting the CONTINUE countdown run out ends it; a new ladder replaces it at its first win. If an update removed one of the saved opponents, RESUME deals a fresh ladder at the same step.
+- **120 Hz screens** no longer draw every picture twice (about half the work a second). The CONTINUE countdown and the 20-second title demo now run on game time; on a 120 Hz screen both ran twice as fast. The speed meter's FPS counts pictures actually drawn.
+- **Steadier steps.** Safari rounds its frame clock to whole milliseconds, which could settle into a rhythm of no step and then two. A refresh within 1.2 ms of a 60 or 120 Hz beat now counts as exactly on it.
+- **Sound sleeps with the page.** Music and effects stop when the page is hidden (another app or tab, the lock screen) and start again when it comes back. Any tap wakes the sound whatever stopped it, including the 'interrupted' state iPhones use for a phone call.
+- **`?txt=0` works on its link only** and is no longer remembered. Before, opening it once left every Kombat game on the site drawing its lettering the slow way. The old saved setting is cleared on load.
+
 ## 1.28.1 (2026-12-17)
 
 - The speed meter shows only on a link that asks for it (`?perf=1` in the address) and is no longer remembered. Before, opening any game once with `?perf=1` saved it for the whole site, so it showed in every Kombat game on andyshearsphd.github.io and on every later visit. The old saved setting is cleared on load. Applies to all games.

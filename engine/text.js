@@ -20,11 +20,11 @@ const TXT = (() => {
   function width(ctx, str, size, fam) { ctx.save(); ctx.font = font(size, fam); const w = ctx.measureText(str).width; ctx.restore(); return w; }
   // opt: size, align, fill (css color or a GRADS key), stroke, italic, shadow
   // 1.15: each finished piece of lettering is drawn once into a small picture and stamped after that, so headlines
-  // aren't re-outlined every frame. ?txt=0 turns this off (remembered on that device, ?txt=1 back on) to compare
-  // with the speed meter.
+  // aren't re-outlined every frame. A link ending in ?txt=0 turns this off to compare with the speed meter.
+  // 1.29: only on that link, never remembered. The setting older versions saved is cleared.
   const CACHE = (() => {
-    const q = new URLSearchParams(location.search).get('txt');
-    try { if (q != null) localStorage.setItem('kombat_txt', q === '0' ? 'off' : ''); return localStorage.getItem('kombat_txt') !== 'off'; } catch (e) { return q !== '0'; }
+    try { localStorage.removeItem('kombat_txt'); } catch (e) {}
+    return new URLSearchParams(location.search).get('txt') !== '0';
   })();
   const SPR = new Map(), SPR_MAX = 300;
   // paints the text with its top-left reference point at (0, 0) of g's current transform

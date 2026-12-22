@@ -11,9 +11,19 @@ const SFX = (() => {
       if (AC) { ac = new AC(); master = ac.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(ac.destination); }
       try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
     }
-    if (ac && ac.state === 'suspended') ac.resume();
+    wake();
     if (CLIPS && !CLIPS.loading) loadClips();
   }
+  // 1.29: the sound sleeps while the page is out of sight (another app, another tab, the lock screen) and wakes when
+  // it comes back. Any tap also wakes it, whatever stopped it: iPhones report a phone call as 'interrupted'.
+  const quiet = p => { if (p && p.catch) p.catch(() => {}); };   // a browser may refuse until the next tap; that's fine
+  function wake() { if (ac && !document.hidden && ac.state !== 'running' && ac.state !== 'closed') quiet(ac.resume()); }
+  function sleep() {
+    if (ac && ac.state === 'running') quiet(ac.suspend());
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else wake(); });
+  window.addEventListener('pageshow', wake);
   function setMuted(m) { muted = m; try { localStorage.setItem(KEY, m ? '1' : '0'); } catch (e) {} if (master) master.gain.value = m ? 0 : 0.55; if (m && window.speechSynthesis) speechSynthesis.cancel(); }
   const now = () => ac.currentTime;
   function tone(freq, dur, type = 'square', vol = 0.3, slide = 0, delay = 0) {
@@ -315,7 +325,7 @@ const SFX = (() => {
   }
   function stopMusic() { MU.track = null; }
   const S = {
-    unlock, setMuted, isMuted: () => muted, say, sayAll, setClips, warm, voiceMB, music, stopMusic, setKey, voice: voiceCfg, setTunes,
+    unlock, setMuted, isMuted: () => muted, get state() { return ac ? ac.state : 'off'; }, say, sayAll, setClips, warm, voiceMB, music, stopMusic, setKey, voice: voiceCfg, setTunes,
     whoosh: () => noise(0.12, 0.12, 900, 0.7, 'bandpass', 0, 0.02, 2400),
     punch: () => { noise(0.1, 0.45, 500, 0.8, 'lowpass'); tone(120, 0.1, 'sine', 0.4, -60); },
     kick: () => { noise(0.14, 0.5, 380, 0.8, 'lowpass'); tone(90, 0.14, 'sine', 0.45, -40); },

@@ -599,6 +599,7 @@ const RIG = (() => {
     digi.ms += performance.now() - T0;   // 1.14: for the speed meter
   }
   digi.AX = DAX; digi.AY = DAY; digi.W = DW; digi.H = DH; digi.frame = 0; digi.ms = 0;
+  digi.reset = () => { if (dcv) dcv.width = DW; };   // 1.29: a clean drawing surface after an error left one half used
 
   // world position of a joint (for attaching effects)
   function jointWorld(f, p, name) {
