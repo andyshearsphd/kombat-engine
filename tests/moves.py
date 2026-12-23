@@ -17,6 +17,14 @@ RUN = """async ([jobs, once]) => {
       const t0 = performance.now(); while (kit.busy && performance.now() - t0 < 30000) await wait(25);
       const stuck = kit.busy; if (stuck) LAB.stop();
       out.push({ me, foe: LAB.pick.foe, group: it.group, name: it.name, errors: MK.errors.n - e0, last: MK.errors.n > e0 ? MK.errors.last : '', stuck, capped: !!seen && seen.t > seen.cap, hurt: !!seen && seen.hurt, silent: [...window.__mute], secs: (performance.now() - t0) / 1000 });
+      // a special with a limited reach, from the farthest the computer would use it; and a thrown one at the shortest foe
+      const sp = it.group === 'SPECIALS' && ROSTER.ALL[me].specials.find(s => s.name === it.name); if (!sp || sp.kind === 'parry') continue;
+      const small = ROSTER.FIGHTERS.filter(f => f.id !== me).sort((a, b) => a.k - b.k)[0].id, range = kit.range; out[out.length - 1].misses = [];
+      for (const [what, who, far] of [['from as far as the computer uses it', foe, kit.far(sp)], ['against the shortest fighter', small, 0]]) {
+        if (far ? far >= 900 : sp.kind !== 'proj') continue;
+        Object.assign(LAB.pick, home, { foe: who }); LAB.match(); seen = null; if (far) kit.range = () => far; kit.special(sp); kit.range = range;
+        const t1 = performance.now(); while (kit.busy && performance.now() - t1 < 15000) await wait(20); if (kit.busy) LAB.stop(); if (seen && !seen.hurt) out[out.length - 1].misses.push(what + ' (' + who + ')');
+      }
     }
   }
   return out;
@@ -49,6 +57,8 @@ async def run(browser, game, score, quick=False):
     for r in rows:
         score.ok(f"{r['me']} vs {r['foe']}: {r['name']}", not r['errors'] and not r['stuck'], r['last'] or 'never ended')
         if r['group'] == 'SPECIALS' and not r['errors'] and (not r['hurt'] or r['capped']): score.note(f"{r['me']}: {r['name']} " + ('ran past its time limit' if r['capped'] else f"didn't hurt {r['foe']}, standing still"))
+    for r in rows:
+        for m in r.get('misses') or []: score.note(f"{r['me']}: {r['name']} misses {m}")
     for name, who in sorted({(x, f"{r['me']}: {r['name']}") for r in rows for x in r['silent']}): score.note(f'{who} asks for a sound the engine doesn\'t have: {name}')
     kinds = {}
     for r in rows: kinds[r['group']] = kinds.get(r['group'], 0) + 1

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.32.0 (2026-12-22)
+
+- **The computer uses a special only from where it can land.** It used to try rushes and leaps from up to 320 away, dives and burrows from anywhere, and boomerangs from beyond where they turn back; most of those carry 110 to 250. Each special's reach is now worked out from its own speed, time and size, so new ones are covered too. In test fights the computer's charges connected 78% of the time, up from 72%, and its win rate stayed where it was (30%, was 31%, over about 720 matches). Applies to all games.
+- **Fix: shots fired in a burst are aimed.** They skipped the standard aiming, so a burst from a tall fighter could pass over a short one (the Van Meter Visitor's Five Shots Back never touched Annie Oakley, the Jackalope or the Loveland Frogman). The whole burst now moves to the foe's height and keeps its scatter. Also helps Appleseed's Apple Barrage and Wilson's Fourteen Points.
+- Tests: every special with a limited reach is tried from the farthest the computer would use it, and every thrown one against the shortest fighter.
+
 ## 1.31.0 (2026-12-22)
 
 Tools for building and testing. Nothing changes on a normal visit.

@@ -760,13 +760,34 @@
   }
 
   // ---------- AI ----------
+  // 1.32: how far a special really carries, from f's feet to a foe standing still, or 999 for one that crosses the arena
+  function reach(f, sp, o) {
+    const k = f.d.k, body = halfW(o);
+    if (sp.kind === 'proj') {
+      const C = sp.proj && (sp.proj.kind === 'spray' ? { speed: 160, life: 0.5, w: 10 } : G.projectiles[sp.proj.kind]), t = C && !C.sky && (C.boomerang ? C.turn || 0.5 : C.life);
+      return t ? 32 * k + (C.speed != null ? C.speed : 270) * t + (C.w || 10) * (G.projScale || 1) / 2 + body : 999;
+    }
+    const m = Object.assign({}, SP2[sp.kind], sp.mod), arm = (m.box ? m.box[1] : 0) * k + body;
+    switch (sp.kind) {
+      case 'rush': case 'roll': case 'slide': return m.speed * f.def.stats.speed * m.t[1] + arm;
+      case 'leap': return m.home ? 999 : 280 * 960 / GRAV + (m.quake ? Math.max(140, arm) : arm);   // its top speed for the time it is in the air
+      case 'burrow': return 500 * 0.3 + arm;
+      case 'playdead': return 260 * m.t[1] + arm;
+      case 'swing': case 'blow': return arm;
+      case 'rise': return arm + 8;
+      case 'cgrab': return (m.range || 46) * k + body;
+    }
+    return 999;
+  }
+  // the distances the CPU uses a special from: where it likes to be, but never farther than the special lands (1.32)
+  function aiDist(f, sp, o) {
+    const g = (sp.mod && sp.mod.range) || 46, r = sp.ai || (sp.kind === 'cgrab' ? (sp.mod && sp.mod.hold === 'pull' ? [60, g + 30] : [0, g + 22]) : AI_RANGE[sp.kind] || [0, 999]);
+    const far = Math.min(r[1], reach(f, sp, o) * 0.95); return [Math.min(r[0], far * 0.5), far];
+  }
   // the CPU picks a special that suits the distance and loads its motion into the input history
   function aiSpecial(f, dist, out, onlyProj) {
     if (f.silenceT > 0) return false;
-    const ok = f.def.specials.filter(s => (s.kind !== 'proj' || f.projOut <= 0) && (!onlyProj || s.kind === 'proj') && s.kind !== 'parry').filter(s => {
-      const r = s.ai || (s.kind === 'cgrab' ? (s.mod && s.mod.hold === 'pull' ? [60, (s.mod.range || 46) + 30] : [0, ((s.mod && s.mod.range) || 46) + 22]) : AI_RANGE[s.kind] || [0, 999]);
-      return dist >= r[0] && dist <= r[1];
-    });
+    const o = f === p1 ? p2 : p1, ok = f.def.specials.filter(s => (s.kind !== 'proj' || f.projOut <= 0) && (!onlyProj || s.kind === 'proj') && s.kind !== 'parry').filter(s => { const r = aiDist(f, s, o); return dist >= r[0] && dist <= r[1]; });
     if (!ok.length) return false;
     let tot = 0; for (const s of ok) tot += s.kind === 'proj' ? 2.5 : 1;
     let x = Math.random() * tot, s = ok[0];
@@ -1326,8 +1347,9 @@
       if (vy > -900 && vy < 300) p.vy = vy;
       return;
     }
-    if (p.vy) return;
+    if (p.vy && !(p.C && p.C.burst)) return;
     const want = clamp((FLOOR - p.y) * hO / hF, hO * 0.62 + p.h + 3, hO * 0.95);
+    if (p.vy) { p.aimBy = FLOOR - want - p.y; return; }   // 1.32: a burst's shots keep their wander, but the whole burst moves to the foe's height (it used to pass over a short one)
     p.aimY = FLOOR - want;
   }
   // game-defined projectiles: GAME.projectiles[kind] = { speed, vy, grav, dmg, w, h, y, low, trip, blind, slow, push, launch: [vx, vy], fx,
@@ -1359,6 +1381,7 @@
       // 1.10: linger: n keeps a projectile on screen n seconds after it hits or lands (a beam that holds on its target)
       if (p.dieAt != null) { if (p.t >= p.dieAt) p.dead = true; continue; }
       p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.aimBy) { const d = p.aimBy * Math.min(1, dt * 9); p.y += d; p.aimBy -= d; }
       if (p.aimY != null) p.y += (p.aimY - p.y) * Math.min(1, dt * 9);
       if (p.y > FLOOR - 4 && p.grav) { p.y = FLOOR - 4; p.vy = -Math.abs(p.vy) * (p.C && p.C.bounce != null ? p.C.bounce : 0.4); }
       if (p.C) {
@@ -1763,13 +1786,9 @@
       p1.x = p1.px = AW / 2 - d / 2; p2.x = p2.px = AW / 2 + d / 2;
       this.busy = true; this.t = 0; this.still = 0; this.cap = cap; after(0.35, fn);
     },
-    // a distance this special reaches from: the near side of where the CPU would use it
-    range(sp) {
-      const g = (sp.mod && sp.mod.range) || 46, r = sp.ai || (sp.kind === 'cgrab' ? (sp.mod && sp.mod.hold === 'pull' ? [60, g + 30] : [0, g + 22]) : AI_RANGE[sp.kind] || [0, 999]);
-      const C = sp.proj && (sp.proj.kind === 'spray' ? { speed: 160, life: 0.5 } : G.projectiles[sp.proj.kind]), reach = C && C.life && C.speed ? C.speed * C.life : 999;
-      if (reach < 170) return reach * 0.8 + 20;   // a short spray
-      return r[1] >= 900 ? Math.max(r[0] + 60, 170) : r[0] + (r[1] - r[0]) * 0.3;
-    },
+    // a distance this special lands from: the near side of where the CPU would use it
+    range(sp) { const [a, b] = aiDist(p1, sp, p2); return b >= 900 ? Math.max(a + 60, 170) : a + (b - a) * 0.3; },
+    far(sp) { return aiDist(p1, sp, p2)[1]; },   // the farthest the CPU would use it from
     special(sp) { this.begin(sp.kind === 'parry' ? 52 : this.range(sp), 9, () => { startSpecial(p1, sp); if (sp.kind === 'parry') after(0.12, () => startMove(p2, MV.jab)); }); },
     move(name) { this.begin(name === 'round' ? 60 : 46, 6, () => startMove(p1, MV[name])); },
     // the same road a real win takes: FINISH HIM for a regular foe, the death scene for a boss who has one

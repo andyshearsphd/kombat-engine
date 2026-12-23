@@ -8,6 +8,8 @@ A game supplies the content: its fighters, arenas, fatalities, victory poses, ti
 
 ## Latest
 
+**1.32.0** makes the computer use a special only from where it can land, and aims shots fired in a burst, so they no longer pass over short fighters. Both apply to every game.
+
 **1.31.0** adds tools: the Playtest Lab (`?lab=1`, tap to play any special, finisher or win pose), an automatic test run, a content checker, a starter kit for new games and a one-command release. See Testing, Starting a new game and Changing the engine below.
 
 **1.30.0** is about speed, with no change to the look: banners are lettered once and made ahead of time, blood on the floor is one picture instead of hundreds of stains, and the select screens repaint less. Title-screen fighters should pass `cache` to `RIG.digi`, as all three games now do.
@@ -68,9 +70,9 @@ Everything earlier, release by release, is in `CHANGELOG.md`.
 
 | Game | Repo | Engine version |
 | --- | --- | --- |
-| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.31.0 |
-| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.31.0 |
-| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.31.0 |
+| Muncie Kombat | [andyshearsphd/Muncie-Kombat](https://github.com/andyshearsphd/Muncie-Kombat) ([play](https://andyshearsphd.github.io/Muncie-Kombat/)) | 1.32.0 |
+| POTUS Kombat | [andyshearsphd/POTUS-Kombat](https://github.com/andyshearsphd/POTUS-Kombat) | 1.32.0 |
+| Legendary Kombat | [andyshearsphd/Legendary-Kombat](https://github.com/andyshearsphd/Legendary-Kombat) | 1.32.0 |
 
 ## Controls
 
