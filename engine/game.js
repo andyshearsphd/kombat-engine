@@ -102,6 +102,8 @@
     jpunch: P({ hy: -2, lean: 0.35, aF: [1.25, 0.0], aB: [0.8, 1.9], lF: [1.3, 2.3], lB: [0.7, 2.2] }),
     grab: P({ hy: 10, lean: 0.6, aF: [1.25, 1.1], aB: [1.15, 1.2], fF: [18, 0], fB: [-14, 0] }),
     lift: P({ hy: 6, lean: -0.3, aF: [1.9, 0.9], aB: [1.8, 1.0], fF: [14, 0], fB: [-12, 0] }),
+    // 1.33.0: reeling a foe in on a rope or tongue: hands low and tucked in, leaning back, hauling hand over hand (the old 'lift' pose threw both arms up over the foe's head)
+    haul: P({ hy: 10, lean: -0.4, aF: [0.85, 1.7], aB: [0.6, 1.8], fF: [16, 0], fB: [-14, 0] }),
     toss: P({ hy: 24, lean: -1.45, head: -0.7, aF: [3.1, 0.2], aB: [3.0, 0.3], fF: [16, 0], fB: [-4, 0] }),
     proj0: P({ hy: 4, lean: -0.1, aF: [0.4, 1.2], aB: [0.3, 1.3], fF: [12, 0], fB: [-14, 0] }),
     proj1: P({ hy: 4, lean: 0.35, aF: [1.62, 0.05], aB: [1.5, 0.1], fF: [18, 0], fB: [-14, 0] }),
@@ -1311,6 +1313,8 @@
     const C = G.projectiles[kind];
     // 1.21: C.from names a joint ('head', 'handF'...) the projectile leaves from, such as glowing eyes
     if (C && C.from) { const j = R.jointWorld(f, f.pose, C.from); base.x = j[0] + f.face * 4 * k; base.y = j[1]; }
+    // 1.33.0: C.ahead (px at the fighter's scale) starts the projectile that far in front of the fighter, such as a boulder bursting out where a hammer lands
+    if (C && C.ahead != null) base.x = f.x + f.face * C.ahead * k;
     if (C) { spawnCustom(f, sp, C, base); return; }
     SFX.proj();
     const list = [];
@@ -1548,7 +1552,7 @@
           return f.mt < m.t[0] ? w0 : f.mt < m.t[0] + m.t[1] + (sty ? 0.22 : 0.1) ? w1 : STANCE; }
         if (k === 'rise') return f.mt < m.t[0] ? PS.crouch : f.leapt && f.vy < 120 ? PS.riseUp : PS.up2;
         if (k === 'parry') return f.mt < m.t[0] + m.t[1] ? PS.parry : STANCE;
-        if (k === 'cgrab') return f.grabbed ? (m.hold === 'stun' ? PS.loom : m.hold === 'shake' ? PS.liftUp : m.hold === 'pull' ? PS.lift : PS.grab) : f.mt < m.t[0] + m.t[1] ? PS.grab : STANCE;
+        if (k === 'cgrab') return f.grabbed ? (m.hold === 'stun' ? PS.loom : m.hold === 'shake' ? PS.liftUp : m.hold === 'pull' ? (m.tether ? PS.haul : PS.lift) : PS.grab) : f.mt < m.t[0] + m.t[1] ? PS.grab : STANCE;
         if (k === 'rollover') return PS.stance(f.t);
         return STANCE;
       }

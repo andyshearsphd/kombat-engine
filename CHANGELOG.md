@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.33.0 (2026-12-30)
+
+- **Grab pulls with a rope or tongue no longer punch over the foe.** While reeling a foe in on a tether (`mod.tether`), the fighter now hauls hand over hand, hands low and leaning back (a new `haul` pose). It used to throw both arms up over the foe's head. Only grabs that use `mod.tether` change: of the games here, Legendary Kombat's Lizard Man, Frogman and Pecos Bill.
+- **New projectile option `ahead`:** `ahead: <px at the fighter's scale>` starts the projectile that far in front of the fighter, such as a boulder bursting out where a hammer lands, or a flame jet anchored at a mouth. Nothing changes unless a projectile sets it.
+- **Animal and tool sounds rebuilt on a new voice helper** (a pitch curve through throat filters, with a pulsing rattle, a vibrato and breath): `croak` is a deeper, throatier groan with no chirp; `bleat` is a nasal goat voice around 400 Hz instead of a low buzz; `coyote` is sharp yips into a wavering howl. New `bear` (a rasping growl) and `tinpot` (a dull hollow tonk). These sounds were added in 1.28.0 for Legendary Kombat, so no other game changes.
+- Tests: the new animal calls all play.
+
 ## 1.32.0 (2026-12-22)
 
 - **The computer uses a special only from where it can land.** It used to try rushes and leaps from up to 320 away, dives and burrows from anywhere, and boomerangs from beyond where they turn back; most of those carry 110 to 250. Each special's reach is now worked out from its own speed, time and size, so new ones are covered too. In test fights the computer's charges connected 78% of the time, up from 72%, and its win rate stayed where it was (30%, was 31%, over about 720 matches). Applies to all games.

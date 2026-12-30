@@ -34,6 +34,26 @@ const SFX = (() => {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
   }
+  // 1.33.0: a voice for animal calls. Each note is one breath: an oscillator following a pitch curve (pts: [fraction of the note, Hz]),
+  // shaped by parallel formant filters (the throat and nose), a pulsing amplitude (am: [rate, depth], the rattle of a croak or the
+  // stutter of a bleat), a vibrato (vib: [rate, Hz]) and a little breath noise.
+  function critter(delay, notes) {
+    if (!ac || muted) return;
+    const t0 = now() + delay;
+    for (const n of notes) {
+      const t = t0 + n.at, D = n.dur, o = ac.createOscillator(), env = ac.createGain(), am = ac.createGain(), pts = n.pts;
+      o.type = n.type || 'sawtooth'; o.frequency.setValueAtTime(pts[0][1], t + pts[0][0] * D);
+      for (let i = 1; i < pts.length; i++) o.frequency.linearRampToValueAtTime(pts[i][1], t + pts[i][0] * D);
+      if (n.vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = n.vib[0]; lg.gain.value = n.vib[1]; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + D + 0.05); }
+      am.gain.value = 1 - (n.am ? n.am[1] / 2 : 0);
+      if (n.am) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = n.am[0]; lg.gain.value = n.am[1] / 2; l.connect(lg); lg.connect(am.gain); l.start(t); l.stop(t + D + 0.05); }
+      if (n.formants) for (const [f, q, gn] of n.formants) { const bp = ac.createBiquadFilter(), gg = ac.createGain(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; gg.gain.value = gn; o.connect(bp); bp.connect(gg); gg.connect(am); }
+      else o.connect(am);
+      env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(n.vol, t + (n.atk || 0.04)); env.gain.setValueAtTime(n.vol, t + D * (n.hold || 0.6)); env.gain.exponentialRampToValueAtTime(0.0008, t + D);
+      am.connect(env); env.connect(master); o.start(t); o.stop(t + D + 0.05);
+      if (n.breath) noise(D, n.breath, n.breathF || 1500, 1.5, 'bandpass', delay + n.at, 0.05);
+    }
+  }
   // a real wolf howl. A breathy voice scoops up an octave, holds with a slow wobble, then sags away;
   // a quieter upper voice and a little breath noise ride along.
   function wolfHowl(delay = 0, len = 2.3) {
@@ -374,15 +394,26 @@ const SFX = (() => {
     blip: () => tone(660, 0.05, 'square', 0.1),
     land: () => { tone(70, 0.12, 'sine', 0.4, -20); noise(0.1, 0.2, 400, 0.8, 'lowpass'); },
     // 1.28.0: animal calls and fire
-    // a deep bullfrog croak, "rrr-ibbit": two raspy groups of low pulses
-    croak: () => { for (const [d0, f0, n] of [[0, 120, 7], [0.22, 96, 9]]) for (let j = 0; j < n; j++) { tone(f0 - j * 2, 0.02, 'sawtooth', 0.32, -6, d0 + j * 0.026); tone(f0 * 2, 0.016, 'square', 0.05, 0, d0 + j * 0.026); }
-      noise(0.42, 0.06, 500, 2, 'bandpass', 0.02); },
-    // a deep, ragged goat bleat, "baaa-aah": a low buzzing voice with a shaky tremolo and breath
-    bleat: () => { for (let i = 0; i < 34; i++) { const f = 175 + Math.sin(i * 1.7) * 14 - i * 1.2; tone(f, 0.032, 'sawtooth', 0.2 * (i < 4 ? i / 4 : 1) * (i > 26 ? (34 - i) / 8 : 1), 0, i * 0.028); tone(f * 2.02, 0.03, 'sawtooth', 0.05, 0, i * 0.028); }
-      noise(0.95, 0.07, 1100, 1.5, 'bandpass'); },
-    // a coyote call: quick sharp yips, then a ragged rising howl that breaks off
-    coyote: () => { const yd = [0, 0.11, 0.2, 0.34, 0.42]; yd.forEach((d, i) => { tone(760 + i * 40, 0.07, 'triangle', 0.2, 520, d); tone(1520, 0.05, 'sine', 0.05, 600, d); });
-      for (let i = 0; i < 26; i++) { const u = i / 26, f = 640 + Math.sin(u * Math.PI) * 420 + Math.sin(i * 2.3) * 30; tone(f, 0.05, 'triangle', 0.17 * (u < 0.15 ? u / 0.15 : 1) * (u > 0.8 ? (1 - u) / 0.2 : 1), 0, 0.58 + i * 0.045); } },
+    // a deep bullfrog croak, "jug-o-rum": two low, throaty pulsing groans, a rattle in the throat and no chirp in it (1.33.0)
+    croak: () => { critter(0, [
+      { at: 0, dur: 0.27, pts: [[0, 128], [1, 92]], vol: 0.42, am: [46, 0.75], formants: [[260, 2, 1.7], [780, 3, 0.8], [1500, 4, 0.25]], atk: 0.03, hold: 0.55 },
+      { at: 0.3, dur: 0.38, pts: [[0, 100], [1, 70]], vol: 0.46, am: [40, 0.75], formants: [[230, 2, 1.8], [700, 3, 0.8], [1400, 4, 0.25]], atk: 0.03, hold: 0.6 }]);
+      noise(0.62, 0.05, 420, 1.5, 'lowpass', 0.02, 0.05); },
+    // a goat bleat, "maaa-aa-aa": a nasal voice around 400 Hz with a fast stutter in it, sagging at the end (1.33.0)
+    bleat: () => critter(0, [
+      { at: 0, dur: 1.05, pts: [[0, 330], [0.12, 450], [0.5, 410], [1, 290]], vol: 0.34, vib: [27, 24], am: [27, 0.6], formants: [[420, 3, 1.1], [950, 5, 2.4], [2300, 5, 1.6]], breath: 0.05, breathF: 1800, atk: 0.06, hold: 0.7 },
+      { at: 0.01, dur: 1.04, pts: [[0, 334], [0.12, 455], [0.5, 415], [1, 294]], vol: 0.16, vib: [31, 30], am: [31, 0.7], formants: [[950, 5, 2], [2300, 5, 1.4]], atk: 0.06, hold: 0.7 }]),
+    // a coyote call: sharp yips, then a wavering howl that rises and breaks into yips (1.33.0)
+    coyote: () => critter(0, [
+      ...[0, 0.13, 0.26, 0.4].map((d, i) => ({ at: d, dur: 0.1, pts: [[0, 920 + i * 30], [0.4, 1450 + i * 40], [1, 1000]], vol: 0.3, formants: [[1100, 3, 2], [2400, 4, 1]], breath: 0.03, atk: 0.015, hold: 0.5 })),
+      { at: 0.62, dur: 1.3, pts: [[0, 560], [0.25, 900], [0.55, 990], [0.8, 880], [1, 700]], vol: 0.3, vib: [6.5, 26], formants: [[900, 4, 2], [1800, 4, 1], [3000, 5, 0.4]], breath: 0.05, breathF: 2000, atk: 0.1, hold: 0.7 },
+      ...[1.95, 2.08, 2.21].map((d, i) => ({ at: d, dur: 0.1, pts: [[0, 1100], [0.5, 1550 + i * 30], [1, 1000]], vol: 0.25, formants: [[1200, 3, 2], [2500, 4, 1]], atk: 0.015, hold: 0.5 }))]),
+    // a black bear's growl: a low rasping roar with a pulsing rumble in the chest (1.33.0)
+    bear: () => critter(0, [
+      { at: 0, dur: 1.3, pts: [[0, 70], [0.2, 108], [0.6, 96], [1, 58]], vol: 0.55, am: [22, 0.75], formants: [[180, 2, 2], [620, 3, 1.4], [1100, 3, 0.6]], breath: 0.1, breathF: 700, atk: 0.08, hold: 0.65 },
+      { at: 0.04, dur: 1.2, type: 'square', pts: [[0, 140], [0.2, 214], [0.6, 190], [1, 118]], vol: 0.12, am: [22, 0.75], formants: [[400, 2, 1.5]], atk: 0.08, hold: 0.65 }]),
+    // a dull, hollow tin pot: a low "tonk", not a bright clang (1.33.0)
+    tinpot: () => { tone(300, 0.2, 'triangle', 0.3, -70); tone(610, 0.12, 'sine', 0.1, -140); tone(85, 0.1, 'sine', 0.26, -30); noise(0.05, 0.25, 1300, 2, 'bandpass'); },
     // a roaring jet of flame
     flame: (d = 1.1) => { noise(d, 0.32, 420, 0.7, 'lowpass', 0, 0.06); noise(d, 0.12, 2400, 0.8, 'bandpass', 0, 0.06); tone(55, d, 'sawtooth', 0.08, -10); },
     // meat on a hot iron

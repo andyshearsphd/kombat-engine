@@ -107,7 +107,8 @@ async def sound(browser, url, ok):
     s0 = await pg.evaluate('SFX.state'); await pg.evaluate(hide, True); await pg.wait_for_timeout(500); await pg.evaluate('window.__o=0'); await pg.wait_for_timeout(2000); r = await pg.evaluate('[SFX.state, window.__o]')
     ok('hidden page: the sound sleeps', s0 == 'running' and r == ['suspended', 0], (s0, r)); await pg.evaluate(hide, False); await pg.wait_for_timeout(1200); r = await pg.evaluate('[SFX.state, window.__o]'); ok('back again: the sound wakes', r[0] == 'running' and r[1] > 0, r)
     await pg.evaluate("window.__ac.suspend()"); await pg.wait_for_timeout(300); await pg.evaluate("(()=>{const ac=window.__ac; let st='interrupted'; const r=ac.resume.bind(ac); Object.defineProperty(ac,'state',{get:()=>st,configurable:true}); ac.resume=()=>{ st='running'; return r(); };})()")
-    await pg.mouse.click(700, 300); await pg.wait_for_timeout(300); ok("a tap wakes sound left 'interrupted'", await pg.evaluate('SFX.state') == 'running'); await pg.context.close()
+    await pg.mouse.click(700, 300); await pg.wait_for_timeout(300); ok("a tap wakes sound left 'interrupted'", await pg.evaluate('SFX.state') == 'running')
+    ok('the animal calls (croak, bleat, coyote, bear, tin pot) all play', await pg.evaluate("(()=>{try{for (const n of ['croak','bleat','coyote','bear','tinpot']) SFX[n](); return true}catch(e){return String(e)}})()") is True); await pg.context.close()
 
 
 async def lab(browser, url, ok):
